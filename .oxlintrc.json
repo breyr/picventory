@@ -1,0 +1,10 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["typescript", "unicorn"],
+	"rules": {
+		"typescript/no-explicit-any": "error",
+		"eslint/no-console": ["error", { "allow": ["warn", "error"] }],
+		"eslint/no-warning-comments": ["error", { "terms": ["eslint-disable"], "location": "anywhere" }],
+		"unicorn/no-abusive-eslint-disable": "error"
+	}
+}

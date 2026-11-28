@@ -7,29 +7,31 @@
 
     let loadingStore = writable(false);
 
-    // if store is not null redirect to items - account has been setup
+    // redirect based on registration progress
     $: if ($userData) {
         loadingStore.set(false);
-        if ($userData.username) {
+        if ($userData.registrationComplete && $userData.username) {
             goto(`/${$userData.username}/items`);
+        } else if ($userData.username) {
+            goto('/register/tags');
         } else {
-            goto('/register');
+            goto('/register/username');
         }
     }
 </script>
-<main class="flex-1 flex flex-col justify-center p-5 items-center" in:fade={{duration: 500}}>
+
+<main class="flex-1 flex flex-col justify-center p-5 items-center" in:fade={{ duration: 300 }}>
     <h1 class="text-5xl mb-10 text-center font-bold">Picventory</h1>
-    <button 
-        class="btn btn-primary sm:w-96 w-full" 
+    <button
+        type="button"
+        class="btn btn-primary sm:w-96 w-full min-h-12"
         on:click={async () => await goto('/register')}
         disabled={$loadingStore}
     >
         Get Started
     </button>
-    <div class="text-center my-5">
-        <span class="text-neutral">|</span>
-        <p>or login if you have an account already setup</p>
-        <span class="text-neutral">|</span>
+    <div class="divider w-full sm:w-96 mx-auto my-5 text-xs text-base-content/70">
+        or log in if you already have an account
     </div>
     <ProviderButton {loadingStore} />
     <span class="loading loading-dots loading-lg mx-auto mt-3" class:hidden={!$loadingStore}></span>

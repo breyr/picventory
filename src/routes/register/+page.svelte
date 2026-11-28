@@ -1,38 +1,69 @@
 <script lang="ts">
     import { goto } from '$app/navigation';
+    import ProviderButton from '$lib/components/ProviderButton.svelte';
     import { auth, user, userData } from '$lib/firebase';
+    import { ArrowRight } from '@lucide/svelte';
     import { signOut } from 'firebase/auth';
     import { writable } from "svelte/store";
     import { fly } from 'svelte/transition';
-    import ProviderButton from '../../lib/components/ProviderButton.svelte';
 
     let loadingStore = writable(false);
+    let signingOut = false;
+    let errorMessage = "";
 
-    // if store is not null redirect to items - account has been setup
     $: if ($userData) {
         loadingStore.set(false);
     }
 
     async function signOutSSR() {
-        const res = await fetch("/api/signin", { method: "DELETE" })
-        await signOut(auth);
+        if (signingOut) return;
+        errorMessage = "";
+        signingOut = true;
+        try {
+            const res = await fetch("/api/signin", { method: "DELETE" });
+            if (!res.ok) {
+                throw new Error("Sign-out failed");
+            }
+            await signOut(auth);
+        } catch {
+            errorMessage = "Could not sign out. Please try again.";
+        } finally {
+            signingOut = false;
+        }
     }
 </script>
 
-<div class="flex sm:items-center flex-col justify-center">
-    <h2 class="mx-auto text-3xl font-bold mb-3">Log into Picventory</h2>
+<main class="flex-1 flex sm:items-center flex-col justify-center gap-4">
+    <h2 class="mx-auto text-3xl font-bold text-center">Log into Picventory</h2>
     {#if $user}
-        <div in:fly={{ x:'-100%', duration: 500 }} class="flex flex-col">
-            <h2 class="text-center">Welcome, <span class="text-blue-400 font-semibold">{$user.displayName}</span></h2>
-            <button class="btn btn-neutral my-3" on:click={async () => await goto("/register/username")}>continue <i class="fa-solid fa-arrow-right"></i></button>
-            <button class="btn btn-error" on:click={signOutSSR}>wrong account? sign out</button>
-            
+        <div in:fly={{ x: '-100%', duration: 300 }} class="flex flex-col w-full sm:w-96 gap-3">
+            <h3 class="text-center text-base">
+                Welcome, <span class="text-primary font-semibold">{$user.displayName ?? "there"}</span>
+            </h3>
+            <button
+                type="button"
+                class="btn btn-primary w-full min-h-12"
+                on:click={async () => await goto("/register/username")}
+                disabled={signingOut}
+            >
+                Continue <ArrowRight class="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+                type="button"
+                class="btn btn-soft btn-error w-full min-h-11"
+                on:click={signOutSSR}
+                disabled={signingOut}
+            >
+                {signingOut ? "Signing out..." : "Wrong account? Sign out"}
+            </button>
+            {#if errorMessage}
+                <p class="text-error text-sm text-center" role="alert">{errorMessage}</p>
+            {/if}
         </div>
     {:else}
-        <div class="mt-3 flex flex-col items-center">
+        <div class="flex flex-col items-center gap-3 w-full">
             <ProviderButton {loadingStore} />
-            <br>
-            <span class="loading loading-dots loading-lg mt-3" class:hidden={!$loadingStore}></span>
+            <span class="loading loading-dots loading-lg" class:hidden={!$loadingStore}></span>
         </div>
     {/if}
-</div>
+</main>

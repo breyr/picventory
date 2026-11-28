@@ -1,69 +1,99 @@
 <script lang="ts">
-	import AuthCheck from "$lib/components/AuthCheck.svelte";
-	import ClickableTag from "$lib/components/ClickableTag.svelte";
-	import NotificationToast from "$lib/components/NotificationToast.svelte";
-	import { notificationStore, selectedNewItemTagsStore } from "$lib/customStores";
-	import { db, storage, user, userData } from "$lib/firebase";
-	import { collection, doc, setDoc } from "firebase/firestore";
-	import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
+    import AuthCheck from "$lib/components/AuthCheck.svelte";
+    import ClickableTag from "$lib/components/ClickableTag.svelte";
+    import { notificationStore, selectedNewItemTagsStore } from "$lib/customStores";
+    import { db, storage, user, userData } from "$lib/firebase";
+    import { compressImage, INVALID_IMAGE_ERROR, isAllowedImageFile } from "$lib/imageCompression";
+    import { ArrowLeft, Camera, Image as ImageIcon, RotateCcw, Save } from "@lucide/svelte";
+    import { isValidItemDescription, isValidItemName, ITEM_DESC_ERROR, ITEM_NAME_ERROR } from "$lib/validation";
+    import { collection, doc, setDoc } from "firebase/firestore";
+    import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
+    import { onDestroy } from "svelte";
 
     let newItemName = "";
     let newItemDesc = "";
-    let newItemTags: string[];
+    let newItemTags: string[] = [];
     let storedTags: string[] | undefined;
     let newItemPhoto: File | null = null;
     let imagePreview: string | null = null;
     let fileInput: HTMLInputElement;
     let uploading = false;
 
-    const re = /^(?=[a-zA-Z0-9._ ]{3,50}$)(?!.*[_.]{2})[^_.].*[^_.]$/;
-    $: isNameValid = newItemName?.length > 2 && newItemName.length < 50 && re.test(newItemName);
-    $: isDescValid = newItemName?.length > 2 && newItemName.length < 50 && re.test(newItemDesc);
+    $: isNameValid = isValidItemName(newItemName);
+    $: isDescValid = isValidItemDescription(newItemDesc);
     $: isNameTouched = newItemName.length > 0;
     $: isDescTouched = newItemDesc.length > 0;
 
     $: storedTags = $userData?.tags;
-    $: {
-        newItemTags = $selectedNewItemTagsStore;
-        console.log(newItemTags);
-    }
-    $: imagePreview = newItemPhoto ? URL.createObjectURL(newItemPhoto) : null;
+    $: newItemTags = $selectedNewItemTagsStore;
+    $: isDirty = newItemName.length > 0 || newItemDesc.length > 0 || newItemTags.length > 0 || newItemPhoto !== null;
 
-    function handleFileSelect(event: any) {
-        newItemPhoto = event.target.files[0];
+    function updatePhotoPreview(file: File | null) {
+        if (imagePreview) {
+            URL.revokeObjectURL(imagePreview);
+        }
+        newItemPhoto = file;
+        imagePreview = file ? URL.createObjectURL(file) : null;
+    }
+
+    function handleFileSelect(event: Event) {
+        const input = event.currentTarget as HTMLInputElement;
+        const selected = input.files?.[0] ?? null;
+        if (!selected) return;
+        if (!isAllowedImageFile(selected)) {
+            input.value = "";
+            notificationStore.set(INVALID_IMAGE_ERROR);
+            return;
+        }
+        updatePhotoPreview(selected);
     }
 
     function resetFields() {
         newItemName = "";
         newItemDesc = "";
         selectedNewItemTagsStore.set([]);
-        newItemPhoto = null;
+        updatePhotoPreview(null);
+        if (fileInput) {
+            fileInput.value = "";
+        }
     }
 
+    onDestroy(() => {
+        if (imagePreview) {
+            URL.revokeObjectURL(imagePreview);
+        }
+        selectedNewItemTagsStore.set([]);
+    });
+
     async function uploadItem() {
+        if (!$user || !newItemPhoto || !isNameValid || !isDescValid || uploading) return;
         try {
             uploading = true;
-            // create random id for file name
+            const { blob, extension, contentType } = await compressImage(newItemPhoto);
             const randomId = `${Date.now()}-${Math.random().toString(36).substring(2)}`;
-            const storageRef = ref(storage, `users/${$user!.uid}/${randomId}.png`);
-            const result = await uploadBytes(storageRef, newItemPhoto!);
+            const storageRef = ref(storage, `users/${$user.uid}/${randomId}.${extension}`);
+            const result = await uploadBytes(storageRef, blob, {
+                contentType,
+                cacheControl: 'public,max-age=31536000',
+            });
             const url = await getDownloadURL(result.ref);
-    
+
+            const now = Date.now();
             const newItemRef = doc(collection(db, "items"));
             await setDoc(newItemRef, {
                 name: newItemName,
                 description: newItemDesc,
                 photoURL: url,
                 tags: newItemTags,
-                uid: $user?.uid,
-                createdAt: Date.now(),
-                updatedAt: Date.now(),
-            })
-    
+                uid: $user.uid,
+                createdAt: now,
+                updatedAt: now,
+            });
+
             resetFields();
-            notificationStore.set("item saved");
-        } catch (err: any) {
-            notificationStore.set("error saving, please try again");
+            notificationStore.set("Item saved");
+        } catch {
+            notificationStore.set("Error saving item, please try again");
         } finally {
             uploading = false;
         }
@@ -71,75 +101,113 @@
 </script>
 
 <AuthCheck>
-    <main class="flex-1 flex flex-col px-5 sm:w-3/4 w-full sm:mx-auto">
-        <!-- back button -->
-         <a href={`/${$userData?.username}/items`}><i class="fa-solid fa-arrow-left"></i> back</a>
-        <!-- image placeholder -->
-        <div class="flex flex-col justify-center">
+    <main class="flex-1 flex flex-col px-4 py-4 sm:w-2/3 max-w-xl w-full sm:mx-auto gap-3">
+        <a href={`/${$userData?.username}/items`} class="btn btn-ghost btn-sm self-start px-1 text-primary min-h-11">
+            <ArrowLeft class="w-4 h-4" aria-hidden="true" /> Back to Items
+        </a>
+
+        <div class="border-2 border-dashed border-base-300 rounded-box p-4 bg-base-200/40 flex flex-col items-center gap-3">
+            <div class="w-full flex items-center justify-between">
+                <span class="text-sm font-semibold">Photo</span>
+                <span class="badge badge-soft badge-sm">Required</span>
+            </div>
             {#if imagePreview}
-            <div class="h-48 w-48 mx-auto my-5">
-                <img src={imagePreview} alt="preview" class="w-full h-full object-cover"/>
-            </div>
+                <div class="h-44 w-44 rounded-box overflow-hidden border border-base-300 bg-base-100">
+                    <img src={imagePreview} alt="preview" class="w-full h-full object-cover" />
+                </div>
             {:else}
-            <div class="border text-9xl px-5 py-5 rounded-md my-5 h-48 w-48 flex flex-col justify-center items-center mx-auto">
-                <i class="fa-regular fa-image"></i>
-            </div>
+                <div class="border border-base-300 bg-base-100 rounded-box h-32 w-32 flex items-center justify-center text-base-content/50">
+                    <ImageIcon class="w-12 h-12" aria-hidden="true" />
+                </div>
             {/if}
-            <!-- regular file upload and camera picture -->
-            <input bind:this={fileInput} type="file" class="file-input file-input-bordered file-input-primary w-full max-w-xs hidden" accept="image/*" capture="environment" on:change={handleFileSelect}/>
+            <input
+                bind:this={fileInput}
+                type="file"
+                class="hidden"
+                accept="image/*"
+                capture="environment"
+                on:change={handleFileSelect}
+            />
+            <button
+                type="button"
+                class="btn btn-outline w-full min-h-11"
+                on:click={() => fileInput.click()}
+                disabled={uploading}
+            >
+                <Camera class="w-4 h-4" aria-hidden="true" />
+                {imagePreview ? "Change Photo" : "Take or Choose Photo"}
+            </button>
         </div>
-        <div class="flex flex-col gap-2">
-            <!-- new item name input -->
-            <label class="input input-bordered flex items-center gap-2" class:input-success={isNameValid && isNameTouched} class:input-error={!isNameValid && isNameTouched}>
-                <input type="text" class="grow" placeholder="Item name" bind:value={newItemName} disabled={uploading}/>
-            </label>
+
+        <fieldset class="fieldset w-full">
+            <legend class="fieldset-legend text-sm font-semibold w-full flex justify-between">
+                <span>Item Name</span>
+                <span class="badge badge-soft badge-sm">Required</span>
+            </legend>
+            <input
+                type="text"
+                class="input w-full min-h-12 text-base"
+                class:input-success={isNameValid && isNameTouched}
+                class:input-error={!isNameValid && isNameTouched}
+                placeholder="Item name"
+                bind:value={newItemName}
+                disabled={uploading}
+            />
             {#if !isNameValid && isNameTouched}
-                <p class="text-error text-sm mb-3">
-                item name must be 3-50 characters long, alphanumeric only
-                </p>
+                <p class="text-error text-sm mt-1">{ITEM_NAME_ERROR}</p>
             {/if}
-            <!-- new item description input -->
-            <label class="input input-bordered flex items-center gap-2" class:input-success={isDescValid && isDescTouched} class:input-error={!isDescValid && isDescTouched}>
-                <input type="text" class="grow" placeholder="Description" bind:value={newItemDesc} disabled={uploading}/>
-                <span class="badge badge-ghost">Optional</span>
-            </label>
+        </fieldset>
+
+        <fieldset class="fieldset w-full">
+            <legend class="fieldset-legend text-sm font-semibold w-full flex justify-between">
+                <span>Description</span>
+                <span class="badge badge-soft badge-sm">Optional</span>
+            </legend>
+            <input
+                type="text"
+                class="input w-full min-h-12 text-base"
+                class:input-success={isDescValid && isDescTouched}
+                class:input-error={!isDescValid && isDescTouched}
+                placeholder="Short note about this item..."
+                bind:value={newItemDesc}
+                disabled={uploading}
+            />
             {#if !isDescValid && isDescTouched}
-                <p class="text-error text-sm mb-3">
-                item description must be 3-50 characters long, alphanumeric only
-                </p>
+                <p class="text-error text-sm mt-1">{ITEM_DESC_ERROR}</p>
             {/if}
-            <!-- new item associated tags -->
-            {#if storedTags}
-            <h3 class="font-semibold">Select tags:</h3>
-            <div class="flex flex-wrap justify-center px-5 overflow-y-auto gap-2">
-                {#each storedTags as tag}
-                    <ClickableTag text={tag} storeName="new item" />
-                {/each}
+        </fieldset>
+
+        {#if storedTags}
+            <div class="flex flex-col gap-2">
+                <h3 class="text-sm font-semibold">Select Tags</h3>
+                <div class="flex flex-wrap gap-2">
+                    {#each storedTags as tag}
+                        <ClickableTag text={tag} storeName="new item" />
+                    {/each}
+                </div>
             </div>
+        {/if}
+
+        <div class="flex flex-col gap-2 mt-2">
+            <button
+                type="button"
+                class="btn btn-primary w-full min-h-12"
+                on:click={uploadItem}
+                disabled={!isDirty || !isNameValid || !isDescValid || !newItemPhoto || uploading}
+            >
+                <Save class="w-4 h-4" aria-hidden="true" />
+                Save Item
+            </button>
+            {#if isDirty}
+                <button type="button" class="btn btn-outline w-full min-h-11" on:click={resetFields} disabled={uploading}>
+                    <RotateCcw class="w-4 h-4" aria-hidden="true" />
+                    Restart
+                </button>
             {/if}
-            <!-- save and cancel buttons -->
-            <div class="flex flex-row mt-5">
-                <button class="flex flex-col justify-center items-center flex-grow" on:click={uploadItem} disabled={uploading}>
-                    <i class="fa-regular fa-floppy-disk"></i>
-                    save
-                </button>
-                <button class="btn btn-primary text-white sm:w-96 sm:mx-auto" on:click={() => fileInput.click()} disabled={uploading}>
-                    <i class="fa-solid fa-camera"></i>
-                    {#if imagePreview}
-                    change photo
-                    {:else}
-                    add photo
-                    {/if}
-                </button>
-                <button class="flex flex-col justify-center items-center flex-grow"  on:click={resetFields} disabled={uploading}>
-                    <i class="fa-solid fa-rotate-left"></i>
-                    reset
-                </button>
-            </div>
-            <div class="flex flex-row justify-center">
-                <span class="loading loading-dots loading-lg mt-3" class:hidden={!uploading}></span>
-            </div>
         </div>
-        <NotificationToast />
+
+        <div class="flex flex-row justify-center">
+            <span class="loading loading-dots loading-lg mt-2" class:hidden={!uploading}></span>
+        </div>
     </main>
 </AuthCheck>

@@ -1,0 +1,65 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidSlug(value) {
+      return value is string
+        && value.size() >= 3
+        && value.size() <= 16
+        && value.matches('^[a-zA-Z0-9][a-zA-Z0-9._]*[a-zA-Z0-9]$')
+        && !value.matches('.*[_.]{2}.*');
+    }
+
+    function isValidUserDoc(data) {
+      return isValidSlug(data.username)
+        && data.tags is list
+        && data.registrationComplete is bool;
+    }
+
+    function isValidItemDoc(data) {
+      return data.name is string
+        && data.name.size() >= 3
+        && data.name.size() <= 50
+        && data.description is string
+        && (data.description.size() == 0 || (data.description.size() >= 3 && data.description.size() <= 50))
+        && data.photoURL is string
+        && data.tags is list;
+    }
+
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidUserDoc(request.resource.data);
+      allow update: if isOwner(uid)
+        && isValidUserDoc(request.resource.data)
+        && (!('username' in resource.data) || resource.data.username == request.resource.data.username);
+    }
+
+    match /usernames/{username} {
+      allow get: if isSignedIn();
+      allow create: if isSignedIn()
+        && isValidSlug(username)
+        && !exists(/databases/$(database)/documents/usernames/$(username))
+        && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /items/{itemId} {
+      allow read, delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && isValidItemDoc(request.resource.data);
+      allow update: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && isValidItemDoc(request.resource.data);
+    }
+  }
+}

@@ -1,92 +1,140 @@
 <script lang="ts">
+    import { page } from '$app/state';
     import type { UserItem } from '$lib/customtypes';
+    import { formatTimestamp } from '$lib/formatDate';
     import { userData } from '$lib/firebase';
+    import { Image as ImageIcon } from '@lucide/svelte';
     import { onMount } from 'svelte';
 
-    export let item: { id: string; data: UserItem};
+    export let item: { id: string; data: UserItem };
 
-    let itemContainer: HTMLAnchorElement; // outermost wrapper for item
+    let itemContainer: HTMLAnchorElement;
     let blurredImg: HTMLImageElement;
     let img: HTMLImageElement;
-    let imgLoaded = false; // used to add fading on img load
+    let imgLoaded = false;
+    let imgError = false;
 
-    // intersection observer options
     const ioOptions = {
         root: null,
-        rootMargin: "0px",
-        threshold: 0.25,
-    }
+        rootMargin: "200px",
+        threshold: 0.01,
+    };
 
     const imgSrc = item.data.photoURL;
+    $: username = $userData?.username ?? page.params.username ?? '';
+    $: showDescription = $userData?.settings?.showDescriptionOnCards ?? true;
+    $: showTags = $userData?.settings?.showTagsOnCards ?? true;
+    $: showTimestamps = $userData?.settings?.showTimestampsOnCards ?? false;
+    $: addedLabel = formatTimestamp(item.data.createdAt, false);
+    $: updatedLabel = formatTimestamp(item.data.updatedAt, false);
 
     const loadImages = () => {
-        // need to set src for blurredImg and img
+        if (!imgSrc) {
+            imgError = true;
+            imgLoaded = true;
+            return;
+        }
         blurredImg.src = imgSrc;
         img.src = imgSrc;
-        img.onload = () => imgLoaded = true;
+        img.onload = () => {
+            imgLoaded = true;
+        };
+        img.onerror = () => {
+            imgError = true;
+            imgLoaded = true;
+        };
+    };
+
+    function rememberSelectedItem() {
+        try {
+            globalThis.sessionStorage?.setItem('picventory-last-item-id', item.id);
+        } catch {
+            // Ignore storage errors in restricted browsing modes
+        }
     }
 
     onMount(() => {
-        // create intersection observer
-        const observer = new IntersectionObserver((entries, observer) => {
+        const observer = new IntersectionObserver((entries, obs) => {
             entries.forEach(entry => {
                 if (entry.isIntersecting) {
-                    // load image and unobserve because the item is now halfway intersecting with viewport based on options threshold
                     loadImages();
-                    observer.unobserve(entry.target);
+                    obs.unobserve(entry.target);
                 }
-            })
-        }, ioOptions)
+            });
+        }, ioOptions);
 
-        // if we have an item container, then we want to observe it
         if (itemContainer) {
             observer.observe(itemContainer);
         }
-    })
+
+        return () => observer.disconnect();
+    });
 </script>
 
 <style>
-    .blur {
-        backdrop-filter: blur(5px);
-    }
-
     .fade-in {
         opacity: 0;
-        transition: opacity 0.5s ease-in;
+        transition: opacity 0.3s ease-in;
     }
 
     .fade-in.loaded {
         opacity: 1;
     }
 
-    .placeholder {
-        z-index: 1000;
-        width: 100%;
-        height: 100%;
+    @media (prefers-reduced-motion: reduce) {
+        .fade-in {
+            transition: none;
+        }
     }
 </style>
 
-<a href={`/${$userData?.username}/items/edit/${item.id}`} bind:this={itemContainer}>
-    <div class="card bg-base-200 shadow-xl mb-3 transform transition-all duration-200 hover:scale-105 sm:w-96 sm:h-96 w-80">
-        <figure class="h-48 w-full relative">
-            <img alt="" class="absolute inset-0 w-full h-full object-cover blur" bind:this={blurredImg} />
-            <img alt="" class="w-3/4 h-3/4 object-contain absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 fade-in" bind:this={img} class:loaded={imgLoaded} />
+<a
+    href={`/${username}/items/edit/${item.id}`}
+    bind:this={itemContainer}
+    on:click={rememberSelectedItem}
+    class="block w-full h-full"
+>
+    <div class="card bg-base-200 border border-base-300 shadow-sm hover:shadow-md active:scale-[0.99] transition-all duration-200 w-full h-full overflow-hidden flex flex-col">
+        <figure class="h-48 w-full relative overflow-hidden shrink-0 isolate bg-base-300/50">
+            <img alt="" aria-hidden="true" class="absolute inset-0 w-full h-full object-cover blur-sm scale-105" class:hidden={imgError} bind:this={blurredImg} />
+            <img alt="" class="w-full h-full object-contain relative z-[1] fade-in" class:hidden={imgError} bind:this={img} class:loaded={imgLoaded} />
             {#if !imgLoaded}
-                <div class="placeholder skeleton"></div>
+                <div class="absolute inset-0 z-10 skeleton motion-reduce:animate-none"></div>
+            {:else if imgError}
+                <div class="absolute inset-0 z-10 flex items-center justify-center text-base-content/40">
+                    <ImageIcon class="w-10 h-10" aria-hidden="true" />
+                </div>
             {/if}
         </figure>
-        <div class="card-body">
-            <h2 class="card-title">
-            {item.data.name}
-            </h2>
-            <span>{item.data.description}</span>
-            <div class="card-actions justify-between">
-                <div>
-                    {#each item.data.tags as tag}
-                        <div class="badge badge-primary font-bold"># {tag}</div> 
-                    {/each}
+        <div class="card-body p-4 gap-2 flex-1 flex flex-col">
+            <h2 class="card-title text-lg font-bold truncate">{item.data.name}</h2>
+            {#if showDescription && item.data.description}
+                <p class="text-sm text-base-content/75 line-clamp-2">{item.data.description}</p>
+            {/if}
+            {#if (showTags && item.data.tags.length > 0) || (showTimestamps && (addedLabel || updatedLabel))}
+                <div class="mt-auto pt-2 flex flex-col gap-2">
+                    {#if showTags && item.data.tags.length > 0}
+                        <div class="flex flex-wrap gap-1.5">
+                            {#each item.data.tags as tag}
+                                <span class="badge badge-primary font-semibold"># {tag}</span>
+                            {/each}
+                        </div>
+                    {/if}
+                    {#if showTimestamps && (addedLabel || updatedLabel)}
+                        <div class="text-xs text-base-content/75 flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-1.5 border-t border-base-300">
+                            {#if addedLabel}
+                                <span>Added {addedLabel}</span>
+                            {/if}
+                            {#if addedLabel && updatedLabel && updatedLabel !== addedLabel}
+                                <span aria-hidden="true">·</span>
+                            {/if}
+                            {#if updatedLabel && updatedLabel !== addedLabel}
+                                <span>Updated {updatedLabel}</span>
+                            {/if}
+                        </div>
+                    {/if}
                 </div>
-            </div>
+            {/if}
         </div>
     </div>
 </a>

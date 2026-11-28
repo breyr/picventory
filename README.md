@@ -14,9 +14,9 @@ The primary motivation behind Picventory was to create a convenient platform for
 - **User-friendly Interface:** The application boasts a clean and intuitive interface, making it easy for users to navigate and manage their inventory.
 
 <div style="display: flex; align-items: center; justify-content: center; gap: 20px;">
-    <img src="./images/add.png" width="250" />
-    <img src="./images/tags.png" width="250" />
-    <img src="./images/items.png" width="250" /> 
+    <img src="./docs/images/add.png" width="250" />
+    <img src="./docs/images/tags.png" width="250" />
+    <img src="./docs/images/items.png" width="250" /> 
 </div>
 
 <p style="text-align: center; margin-top: 10px;">

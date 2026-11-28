@@ -1,5 +1,6 @@
 <script lang="ts">
     import { selectedFilterTagsStore, selectedNewItemTagsStore } from "$lib/customStores";
+    import { Check, Plus } from "@lucide/svelte";
 
     export let text: string;
     export let storeName: "filter" | "new item";
@@ -15,24 +16,27 @@
     }
 
     function handleClick() {
-        // update if the tag is selected or not
         thisTagSelected = !thisTagSelected;
         if (thisTagSelected) {
-            // the tag is not selected, add it to the store
             store.set([...selected, text]);
         } else {
-            // the tag is already selected, remove it from the store
             store.set(selected.filter(tag => tag !== text));
         }
     }
 </script>
 
-<button class="btn btn-neutral" class:btn-outline={!thisTagSelected} on:click={handleClick}>
+<button
+    type="button"
+    class="btn min-h-11"
+    class:btn-neutral={thisTagSelected}
+    class:btn-outline={!thisTagSelected}
+    aria-pressed={thisTagSelected}
+    on:click={handleClick}
+>
     {#if !thisTagSelected}
-        <i class="fa-solid fa-plus"></i>
+        <Plus class="w-4 h-4" aria-hidden="true" />
     {:else}
-        <i class="fa-solid fa-check"></i>
+        <Check class="w-4 h-4" aria-hidden="true" />
     {/if}
-    {text}
+    # {text}
 </button>
-

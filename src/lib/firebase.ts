@@ -1,8 +1,8 @@
-import { PUBLIC_FIREBASE_API_KEY, PUBLIC_FIREBASE_APP_ID, PUBLIC_FIREBASE_AUTH_DOMAIN, PUBLIC_FIREBASE_MEASUREMENT_ID, PUBLIC_FIREBASE_MESSAGING_SENDER_ID, PUBLIC_FIREBASE_PROJECT_ID, PUBLIC_FIREBASE_STORAGE_BUCKET, PUBLIC_MODE } from "$env/static/public";
-import { initializeApp } from "firebase/app";
-import { connectAuthEmulator, getAuth, onAuthStateChanged, type User } from "firebase/auth";
-import { collection, connectFirestoreEmulator, doc, getFirestore, onSnapshot, query, where } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
+import { PUBLIC_FIREBASE_API_KEY, PUBLIC_FIREBASE_APP_ID, PUBLIC_FIREBASE_AUTH_DOMAIN, PUBLIC_FIREBASE_MEASUREMENT_ID, PUBLIC_FIREBASE_MESSAGING_SENDER_ID, PUBLIC_FIREBASE_PROJECT_ID, PUBLIC_FIREBASE_STORAGE_BUCKET, PUBLIC_MODE } from "$app/env/public";
+import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
+import { connectAuthEmulator, getAuth, onAuthStateChanged, type Auth, type User } from "firebase/auth";
+import { collection, connectFirestoreEmulator, doc, getFirestore, onSnapshot, query, where, type Firestore } from "firebase/firestore";
+import { connectStorageEmulator, getStorage, type FirebaseStorage } from "firebase/storage";
 import { derived, writable, type Readable } from "svelte/store";
 import type { UserData, UserItem } from "./customtypes";
 
@@ -16,19 +16,28 @@ const firebaseConfig = {
     measurementId: PUBLIC_FIREBASE_MEASUREMENT_ID
 };
 
-export const app = initializeApp(firebaseConfig);
-export const db = getFirestore();
-export const auth = getAuth();
-export const storage = getStorage();
+const isBrowser = Boolean(globalThis.window);
+
+export const app = isBrowser
+    ? (getApps().length === 0 ? initializeApp(firebaseConfig) : getApp())
+    : (null as unknown as FirebaseApp);
+export const db = isBrowser ? getFirestore(app) : (null as unknown as Firestore);
+export const auth = isBrowser ? getAuth(app) : (null as unknown as Auth);
+export const storage = isBrowser ? getStorage(app) : (null as unknown as FirebaseStorage);
 
 interface ItemWithUpdatedAt {
-    updatedAt: Date;
+    updatedAt: Date | number;
 }
 
+const EMULATORS_CONNECTED_KEY = Symbol.for("picventory.emulatorsConnected");
+
 // use emulators on dev
-if (PUBLIC_MODE == "dev") {
-    connectAuthEmulator(auth, "http://localhost:9099");
-    connectFirestoreEmulator(db, '127.0.0.1', 8080);
+if (isBrowser && PUBLIC_MODE == "dev" && !(globalThis as Record<PropertyKey, unknown>)[EMULATORS_CONNECTED_KEY]) {
+    const emulatorHost = globalThis.window.location.hostname || "localhost";
+    connectAuthEmulator(auth, `http://${emulatorHost}:9099`);
+    connectFirestoreEmulator(db, emulatorHost, 8080);
+    connectStorageEmulator(storage, emulatorHost, 9199);
+    (globalThis as Record<PropertyKey, unknown>)[EMULATORS_CONNECTED_KEY] = true;
 }
 
 // TODO there is an unsubscribing error when signing out
@@ -77,7 +86,7 @@ export function docStore<T>(path: string) {
             set((snapshot.data() as T) ?? null);
         });
 
-        return () => unsubscribe;
+        return () => unsubscribe();
     });
 
     return {
@@ -112,7 +121,7 @@ export function itemsStore<T extends ItemWithUpdatedAt>(uid: string) {
             set(items);
         });
 
-        return () => unsubscribe;
+        return () => unsubscribe();
     })
 
     return {
