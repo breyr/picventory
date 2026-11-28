@@ -137,7 +137,7 @@
         </header>
 
         {@render children()}
-        {#if scrollY > 180}
+        {#if routeId === "/[username]/items" && scrollY > 180}
             <button
                 type="button"
                 class="btn btn-circle btn-primary shadow-lg fixed right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-30 min-h-12 min-w-12"

@@ -52,14 +52,9 @@
 
 <AuthCheck>
     <main class="flex-1 flex flex-col px-4 py-4 max-w-4xl w-full mx-auto gap-4">
-        <div class="flex items-center justify-between">
-            <a href={`/${activeUsername}/items`} class="btn btn-ghost btn-sm self-start px-1 text-primary min-h-11">
-                <ArrowLeft class="w-4 h-4" aria-hidden="true" /> Back to Items
-            </a>
-            {#if saving}
-                <span class="text-xs text-base-content/70 font-medium" role="status">Saving...</span>
-            {/if}
-        </div>
+        <a href={`/${activeUsername}/items`} class="btn btn-ghost btn-sm self-start px-1 text-primary min-h-11">
+            <ArrowLeft class="w-4 h-4" aria-hidden="true" /> Back to Items
+        </a>
 
         <div class="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
             <div class="lg:col-span-3 flex flex-col gap-4">
