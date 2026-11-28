@@ -1,198 +1,339 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
-	import { page } from "$app/stores";
+	import { page } from "$app/state";
 	import AuthCheck from "$lib/components/AuthCheck.svelte";
 	import ClickableTag from "$lib/components/ClickableTag.svelte";
-	import NotificationToast from "$lib/components/NotificationToast.svelte";
+	import Modal from "$lib/components/Modal.svelte";
 	import { notificationStore, selectedNewItemTagsStore } from "$lib/customStores";
 	import type { UserItem } from "$lib/customtypes";
+	import { formatTimestamp } from "$lib/formatDate";
 	import { db, storage, user, userData } from "$lib/firebase";
-	import { error } from "@sveltejs/kit";
+	import { compressImage } from "$lib/imageCompression";
+	import { isValidItemDescription, isValidItemName, ITEM_DESC_ERROR, ITEM_NAME_ERROR } from "$lib/validation";
 	import { deleteDoc, doc, getDoc, updateDoc } from "firebase/firestore";
 	import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
-	import { onMount } from 'svelte';
+	import { onDestroy } from 'svelte';
 
     let itemName = "";
     let itemDesc = "";
-    let itemTags: string[];
+    let itemTags: string[] = [];
     let storedTags: string[] | undefined;
     let newItemPhoto: File | null = null;
-    let imagePreview: string | null = null;
+    let newPhotoPreview: string | null = null;
+    let existingPhotoURL = "";
     let fileInput: HTMLInputElement;
     let uploading = false;
     let deleting = false;
-    let loading: boolean;
+    let loading = true;
+    let loadedItemId: string | null = null;
+    let loadError = "";
+    let showDeleteModal = false;
+    let createdAt: UserItem["createdAt"] | undefined;
+    let updatedAt: UserItem["updatedAt"] | undefined;
+    let initialName = "";
+    let initialDesc = "";
+    let initialTags: string[] = [];
 
-    const re = /^(?=[a-zA-Z0-9._ ]{3,50}$)(?!.*[_.]{2})[^_.].*[^_.]$/;
-    $: isNameValid = itemName?.length > 2 && itemName.length < 50 && re.test(itemName);
-    $: isDescValid = itemName?.length > 2 && itemName.length < 50 && re.test(itemDesc);
+    $: isNameValid = isValidItemName(itemName);
+    $: isDescValid = isValidItemDescription(itemDesc);
     $: isNameTouched = itemName.length > 0;
     $: isDescTouched = itemDesc.length > 0;
 
     $: storedTags = $userData?.tags;
-    $: {
-        itemTags = $selectedNewItemTagsStore;
-        console.log(itemTags);
+    $: itemTags = $selectedNewItemTagsStore;
+    $: imagePreview = newPhotoPreview ?? (existingPhotoURL || null);
+    $: isDirty =
+        itemName !== initialName ||
+        itemDesc !== initialDesc ||
+        newItemPhoto !== null ||
+        JSON.stringify(itemTags) !== JSON.stringify(initialTags);
+
+    $: if ($user && page.params.itemId && loadedItemId !== page.params.itemId) {
+        loadItem(page.params.itemId, $user.uid);
     }
-    $: imagePreview = newItemPhoto ? URL.createObjectURL(newItemPhoto) : null;
-    
-    // fetch item here becuase firebase auth emulator cannot generate cookies so we can't fetch authorized data
-    // otherwise would use page.server.ts to fetch item data
-    onMount(async () => {
+
+    async function loadItem(itemId: string, uid: string) {
+        loadedItemId = itemId;
         loading = true;
-        const docRef = doc(db, `items/${$page.params.itemId}`);
-        const docSnapshot = await getDoc(docRef);
-        if (!docSnapshot.exists()) {
-            throw error(404, "that item doesn't exist");
+        loadError = "";
+        try {
+            const docRef = doc(db, `items/${itemId}`);
+            const docSnapshot = await getDoc(docRef);
+            if (!docSnapshot.exists()) {
+                loadError = "That item doesn't exist.";
+                return;
+            }
+            const data = docSnapshot.data() as UserItem;
+            if (data.uid !== uid) {
+                loadError = "You do not own that item.";
+                return;
+            }
+            existingPhotoURL = data.photoURL;
+            itemName = data.name;
+            itemDesc = data.description;
+            itemTags = data.tags;
+            initialName = data.name;
+            initialDesc = data.description;
+            initialTags = [...data.tags];
+            createdAt = data.createdAt;
+            updatedAt = data.updatedAt;
+            selectedNewItemTagsStore.set(itemTags);
+        } catch {
+            loadError = "Could not load this item. Please try again.";
+        } finally {
+            loading = false;
         }
-        const data = docSnapshot.data() as UserItem;
-        if (data.uid != $user?.uid) {
-            throw error(403, "you do not own that item");
+    }
+
+    function handleFileSelect(event: Event) {
+        const input = event.currentTarget as HTMLInputElement;
+        const selected = input.files?.[0] ?? null;
+        if (!selected) return;
+        if (newPhotoPreview) {
+            URL.revokeObjectURL(newPhotoPreview);
         }
-        // update fields
-        imagePreview = data.photoURL;
-        itemName = data.name;
-        itemDesc = data.description;
-        itemTags = data.tags;
-        // need to update store so clickable tag component shows as already clicked
-        selectedNewItemTagsStore.set(itemTags);
-        loading = false;
+        newItemPhoto = selected;
+        newPhotoPreview = URL.createObjectURL(selected);
+    }
+
+    onDestroy(() => {
+        if (newPhotoPreview) {
+            URL.revokeObjectURL(newPhotoPreview);
+        }
+        selectedNewItemTagsStore.set([]);
     });
 
-    function handleFileSelect(event: any) {
-        newItemPhoto = event.target.files[0];
-    }
-
     async function uploadItem() {
+        if (!$user || !page.params.itemId || !isNameValid || !isDescValid || uploading || deleting) return;
         try {
             uploading = true;
-            let url = null;
-            // only create and delete photos if the user chose a new one
+            const previousPhotoURL = existingPhotoURL;
+            let newUploadedURL: string | null = null;
+
             if (newItemPhoto) {
-                // create random id for file name
+                const { blob, extension, contentType } = await compressImage(newItemPhoto);
                 const randomId = `${Date.now()}-${Math.random().toString(36).substring(2)}`;
-                const storageRef = ref(storage, `users/${$user!.uid}/${randomId}.png`);
-                const result = await uploadBytes(storageRef, newItemPhoto!);
-                url = await getDownloadURL(result.ref);
-
-                const oldImageRef = ref(storage, imagePreview!);
-                await deleteObject(oldImageRef);
+                const storageRef = ref(storage, `users/${$user.uid}/${randomId}.${extension}`);
+                const result = await uploadBytes(storageRef, blob, {
+                    contentType,
+                    cacheControl: 'public,max-age=31536000',
+                });
+                newUploadedURL = await getDownloadURL(result.ref);
             }
-    
-            const itemRef = doc(db, `items/${$page.params.itemId}`);
 
+            const finalPhotoURL = newUploadedURL ?? existingPhotoURL;
+            const itemRef = doc(db, `items/${page.params.itemId}`);
+            const now = Date.now();
             await updateDoc(itemRef, {
                 name: itemName,
                 description: itemDesc,
-                photoURL: url ?? imagePreview,
+                photoURL: finalPhotoURL,
                 tags: itemTags,
-                uid: $user?.uid,
-                updatedAt: Date.now(),
+                uid: $user.uid,
+                updatedAt: now,
             });
 
-            notificationStore.set("item updated");
-            // redirect after notification - optional
-        } catch (err: any) {
-            notificationStore.set("error updating, please try again");
+            if (newUploadedURL && previousPhotoURL) {
+                try {
+                    await deleteObject(ref(storage, previousPhotoURL));
+                } catch {
+                    // Ignore missing old photo errors
+                }
+            }
+
+            if (newPhotoPreview) {
+                URL.revokeObjectURL(newPhotoPreview);
+            }
+            existingPhotoURL = finalPhotoURL;
+            newPhotoPreview = null;
+            newItemPhoto = null;
+            if (fileInput) {
+                fileInput.value = "";
+            }
+            initialName = itemName;
+            initialDesc = itemDesc;
+            initialTags = [...itemTags];
+            updatedAt = now;
+
+            notificationStore.set("Item updated");
+        } catch {
+            notificationStore.set("Error updating item, please try again");
         } finally {
             uploading = false;
         }
     }
 
-    async function deleteItem() {
-        if (confirm('Are you sure you want to delete this item?')) {
-            // delete item if confirmed
-            try {
-                loading = true;
-                await deleteDoc(doc(db, `items/${$page.params.itemId}`));
-                notificationStore.set("item deleted");
-                // redirect after deletion
-                setTimeout(async () => {
-                    goto(`/${$userData?.username}/items`);
-                }, 3000)
-            } catch (err: any) {
-                notificationStore.set("error deleting, please try again");
+    async function confirmDeleteItem() {
+        if (!page.params.itemId || deleting) return;
+        showDeleteModal = false;
+        try {
+            deleting = true;
+            await deleteDoc(doc(db, `items/${page.params.itemId}`));
+            if (existingPhotoURL) {
+                try {
+                    await deleteObject(ref(storage, existingPhotoURL));
+                } catch {
+                    // Ignore missing photo errors
+                }
             }
+            notificationStore.set("Item deleted");
+            await goto(`/${$userData?.username ?? page.params.username}/items`);
+        } catch {
+            notificationStore.set("Error deleting item, please try again");
+        } finally {
+            deleting = false;
         }
     }
 </script>
 
 <AuthCheck>
-    <div class="flex-1 flex flex-col justify-center sm:px-0 px-5 sm:w-96 w-full sm:mx-auto">
-        <a href={`/${$userData?.username}/items`}><i class="fa-solid fa-arrow-left"></i> back</a>
+    <div class="flex-1 flex flex-col px-4 py-4 sm:w-2/3 max-w-xl w-full sm:mx-auto gap-3">
+        <a href={`/${$userData?.username ?? page.params.username}/items`} class="btn btn-ghost btn-sm self-start px-1 text-primary min-h-11">
+            <i class="fa-solid fa-arrow-left"></i> Back to Items
+        </a>
+
         {#if loading}
-            <div class="flex flex-col gap-4 w-full sm:w-96">
+            <div class="flex flex-col gap-4 w-full">
                 <div class="skeleton mx-auto w-48 h-48"></div>
                 <div class="skeleton h-12 w-full"></div>
                 <div class="skeleton h-12 w-full"></div>
                 <div class="skeleton w-full h-24"></div>
             </div>
-        {:else}
-            <div class="flex flex-col justify-center">
-                {#if imagePreview}
-                <div class="h-48 w-48 mx-auto my-5">
-                    <img src={imagePreview} alt="preview" class="w-full h-full object-contain"/>
-                </div>
-                {:else}
-                <div class="border text-9xl px-5 py-5 rounded-md my-5 h-48 w-48 flex flex-col justify-center items-center mx-auto">
-                    <i class="fa-regular fa-image"></i>
-                </div>
-                {/if}
-                <!-- regular file upload and camera picture -->
-                <input bind:this={fileInput} type="file" class="file-input file-input-bordered file-input-primary w-full max-w-xs hidden" accept="image/*" capture="environment" on:change={handleFileSelect}/>
+        {:else if loadError}
+            <div class="bg-base-200 border border-base-300 rounded-box p-6 text-center flex flex-col items-center gap-3">
+                <p class="text-error font-semibold">{loadError}</p>
+                <a href={`/${$userData?.username ?? page.params.username}/items`} class="btn btn-primary min-h-11">
+                    Return to Items
+                </a>
             </div>
-            <div class="flex flex-col gap-2">
-                <!-- new item name input -->
-                <label class="input input-bordered flex items-center gap-2" class:input-success={isNameValid && isNameTouched} class:input-error={!isNameValid && isNameTouched}>
-                    <input type="text" class="grow" placeholder="Item name" bind:value={itemName} disabled={uploading}/>
-                </label>
+        {:else}
+            <div class="border-2 border-dashed border-base-300 rounded-box p-4 bg-base-200/40 flex flex-col items-center gap-3">
+                {#if imagePreview}
+                    <div class="h-44 w-44 rounded-box overflow-hidden border border-base-300 bg-base-100">
+                        <img src={imagePreview} alt="preview" class="w-full h-full object-contain" />
+                    </div>
+                {:else}
+                    <div class="border border-base-300 bg-base-100 text-6xl rounded-box h-32 w-32 flex items-center justify-center text-base-content/50">
+                        <i class="fa-regular fa-image"></i>
+                    </div>
+                {/if}
+                <input
+                    bind:this={fileInput}
+                    type="file"
+                    class="hidden"
+                    accept="image/*"
+                    capture="environment"
+                    on:change={handleFileSelect}
+                />
+                <button
+                    type="button"
+                    class="btn btn-outline w-full min-h-11"
+                    on:click={() => fileInput.click()}
+                    disabled={uploading || deleting}
+                >
+                    <i class="fa-solid fa-camera"></i>
+                    {imagePreview ? "Change Photo" : "Take or Choose Photo"}
+                </button>
+            </div>
+
+            <fieldset class="fieldset w-full">
+                <legend class="fieldset-legend text-sm font-semibold">Item Name</legend>
+                <input
+                    type="text"
+                    class="input w-full min-h-12 text-base"
+                    class:input-success={isNameValid && isNameTouched}
+                    class:input-error={!isNameValid && isNameTouched}
+                    placeholder="Item name"
+                    bind:value={itemName}
+                    disabled={uploading || deleting}
+                />
                 {#if !isNameValid && isNameTouched}
-                    <p class="text-error text-sm mb-3">
-                    item name must be 3-50 characters long, alphanumeric only
-                    </p>
+                    <p class="text-error text-sm mt-1">{ITEM_NAME_ERROR}</p>
                 {/if}
-                <!-- new item description input -->
-                <label class="input input-bordered flex items-center gap-2" class:input-success={isDescValid && isDescTouched} class:input-error={!isDescValid && isDescTouched}>
-                    <input type="text" class="grow" placeholder="Description" bind:value={itemDesc} disabled={uploading}/>
-                    <span class="badge badge-ghost">Optional</span>
-                </label>
+            </fieldset>
+
+            <fieldset class="fieldset w-full">
+                <legend class="fieldset-legend text-sm font-semibold w-full flex justify-between">
+                    <span>Description</span>
+                    <span class="badge badge-soft badge-sm">Optional</span>
+                </legend>
+                <input
+                    type="text"
+                    class="input w-full min-h-12 text-base"
+                    class:input-success={isDescValid && isDescTouched}
+                    class:input-error={!isDescValid && isDescTouched}
+                    placeholder="Short note about this item..."
+                    bind:value={itemDesc}
+                    disabled={uploading || deleting}
+                />
                 {#if !isDescValid && isDescTouched}
-                    <p class="text-error text-sm mb-3">
-                    item description must be 3-50 characters long, alphanumeric only
-                    </p>
+                    <p class="text-error text-sm mt-1">{ITEM_DESC_ERROR}</p>
                 {/if}
-                <!-- new item associated tags -->
-                {#if storedTags}
-                    <h3 class="font-semibold">Select tags:</h3>
-                    <div class="flex flex-wrap justify-center px-5 overflow-y-auto gap-2">
+            </fieldset>
+
+            {#if storedTags}
+                <div class="flex flex-col gap-2">
+                    <h3 class="text-sm font-semibold">Select Tags</h3>
+                    <div class="flex flex-wrap gap-2">
                         {#each storedTags as tag}
                             <ClickableTag text={tag} storeName="new item" />
                         {/each}
                     </div>
-                {/if}
+                </div>
+            {/if}
+
+            {#if createdAt || updatedAt}
+                <div class="text-xs text-base-content/70 bg-base-200 border border-base-300 rounded-box px-3 py-2 flex flex-col gap-0.5">
+                    {#if createdAt}
+                        <span>Added: {formatTimestamp(createdAt)}</span>
+                    {/if}
+                    {#if updatedAt}
+                        <span>Last updated: {formatTimestamp(updatedAt)}</span>
+                    {/if}
+                </div>
+            {/if}
+
+            <div class="flex flex-col gap-2 mt-2">
+                <button
+                    type="button"
+                    class="btn btn-primary w-full min-h-12"
+                    on:click={uploadItem}
+                    disabled={!isDirty || !isNameValid || !isDescValid || uploading || deleting}
+                >
+                    <i class="fa-regular fa-floppy-disk"></i>
+                    Save Changes
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-soft btn-error w-full min-h-11"
+                    on:click={() => (showDeleteModal = true)}
+                    disabled={uploading || deleting}
+                >
+                    <i class="fa-solid fa-xmark"></i>
+                    {deleting ? "Removing..." : "Remove Item"}
+                </button>
             </div>
         {/if}
-        <div class="flex flex-row mt-5">
-            <button class="flex flex-col justify-center items-center flex-grow" on:click={uploadItem} disabled={uploading || loading}>
-                <i class="fa-regular fa-floppy-disk"></i>
-                save
-            </button>
-            <button class="btn btn-primary text-white sm:w-48 sm:mx-auto" on:click={() => fileInput.click()} disabled={uploading || loading}>
-                <i class="fa-solid fa-camera"></i>
-                {#if imagePreview}
-                change photo
-                {:else}
-                add photo
-                {/if}
-            </button>
-            <button class="flex flex-col justify-center items-center flex-grow"  on:click={deleteItem} disabled={uploading || loading}>
-                <i class="fa-solid fa-trash-can"></i>
-                delete
-            </button>
-        </div>
+
         <div class="flex flex-row justify-center">
-            <span class="loading loading-dots loading-lg mt-3" class:hidden={!uploading}></span>
+            <span class="loading loading-dots loading-lg mt-2" class:hidden={!uploading && !deleting}></span>
         </div>
-        <NotificationToast />
+
+        <Modal bind:showModal={showDeleteModal}>
+            <div slot="header">
+                <h2 class="text-lg font-bold">Remove this item?</h2>
+            </div>
+            <p class="text-sm text-base-content/70 mb-5">
+                This will permanently remove <strong>{itemName || "this item"}</strong> and its photo.
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" class="btn btn-outline min-h-11" on:click={() => (showDeleteModal = false)}>
+                    Cancel
+                </button>
+                <button type="button" class="btn btn-error min-h-11" on:click={confirmDeleteItem}>
+                    Yes, Remove
+                </button>
+            </div>
+        </Modal>
     </div>
 </AuthCheck>

@@ -15,24 +15,27 @@
     }
 
     function handleClick() {
-        // update if the tag is selected or not
         thisTagSelected = !thisTagSelected;
         if (thisTagSelected) {
-            // the tag is not selected, add it to the store
             store.set([...selected, text]);
         } else {
-            // the tag is already selected, remove it from the store
             store.set(selected.filter(tag => tag !== text));
         }
     }
 </script>
 
-<button class="btn btn-neutral" class:btn-outline={!thisTagSelected} on:click={handleClick}>
+<button
+    type="button"
+    class="btn min-h-11"
+    class:btn-neutral={thisTagSelected}
+    class:btn-outline={!thisTagSelected}
+    aria-pressed={thisTagSelected}
+    on:click={handleClick}
+>
     {#if !thisTagSelected}
-        <i class="fa-solid fa-plus"></i>
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
     {:else}
-        <i class="fa-solid fa-check"></i>
+        <i class="fa-solid fa-check" aria-hidden="true"></i>
     {/if}
-    {text}
+    # {text}
 </button>
-

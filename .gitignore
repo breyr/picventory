@@ -13,3 +13,6 @@ firebase-debug.log
 /.firebase
 firestore-debug.log
 ui-debug.log
+functions/build
+functions/.env
+functions/node_modules
