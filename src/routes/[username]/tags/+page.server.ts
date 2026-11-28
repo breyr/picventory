@@ -32,8 +32,12 @@ export const actions: Actions = {
             return fail(403, { message: 'Accounts need at least one tag' });
         }
 
-        const batch = adminDB.batch();
+        const FIRESTORE_BATCH_LIMIT = 500;
+        let batch = adminDB.batch();
+        let opCount = 0;
+
         batch.update(userRef, { tags: newTagsAfterDeletion });
+        opCount += 1;
 
         const itemsSnapshot = await adminDB
             .collection("items")
@@ -42,12 +46,20 @@ export const actions: Actions = {
             .get();
 
         for (const itemDoc of itemsSnapshot.docs) {
+            if (opCount >= FIRESTORE_BATCH_LIMIT) {
+                await batch.commit();
+                batch = adminDB.batch();
+                opCount = 0;
+            }
             batch.update(itemDoc.ref, {
                 tags: FieldValue.arrayRemove(tagNameToDelete),
             });
+            opCount += 1;
         }
 
-        await batch.commit();
+        if (opCount > 0) {
+            await batch.commit();
+        }
         return { deletedTag: tagNameToDelete };
     }
 } satisfies Actions;

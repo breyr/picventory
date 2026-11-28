@@ -8,7 +8,8 @@
 	import type { UserItem } from "$lib/customtypes";
 	import { formatTimestamp } from "$lib/formatDate";
 	import { db, storage, user, userData } from "$lib/firebase";
-	import { compressImage } from "$lib/imageCompression";
+	import { compressImage, INVALID_IMAGE_ERROR, isAllowedImageFile } from "$lib/imageCompression";
+	import { ArrowLeft, Camera, Image as ImageIcon, Save, X } from "@lucide/svelte";
 	import { isValidItemDescription, isValidItemName, ITEM_DESC_ERROR, ITEM_NAME_ERROR } from "$lib/validation";
 	import { deleteDoc, doc, getDoc, updateDoc } from "firebase/firestore";
 	import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
@@ -89,6 +90,11 @@
         const input = event.currentTarget as HTMLInputElement;
         const selected = input.files?.[0] ?? null;
         if (!selected) return;
+        if (!isAllowedImageFile(selected)) {
+            input.value = "";
+            notificationStore.set(INVALID_IMAGE_ERROR);
+            return;
+        }
         if (newPhotoPreview) {
             URL.revokeObjectURL(newPhotoPreview);
         }
@@ -189,7 +195,7 @@
 <AuthCheck>
     <div class="flex-1 flex flex-col px-4 py-4 sm:w-2/3 max-w-xl w-full sm:mx-auto gap-3">
         <a href={`/${$userData?.username ?? page.params.username}/items`} class="btn btn-ghost btn-sm self-start px-1 text-primary min-h-11">
-            <i class="fa-solid fa-arrow-left"></i> Back to Items
+            <ArrowLeft class="w-4 h-4" aria-hidden="true" /> Back to Items
         </a>
 
         {#if loading}
@@ -213,8 +219,8 @@
                         <img src={imagePreview} alt="preview" class="w-full h-full object-contain" />
                     </div>
                 {:else}
-                    <div class="border border-base-300 bg-base-100 text-6xl rounded-box h-32 w-32 flex items-center justify-center text-base-content/50">
-                        <i class="fa-regular fa-image"></i>
+                    <div class="border border-base-300 bg-base-100 rounded-box h-32 w-32 flex items-center justify-center text-base-content/50">
+                        <ImageIcon class="w-12 h-12" aria-hidden="true" />
                     </div>
                 {/if}
                 <input
@@ -231,7 +237,7 @@
                     on:click={() => fileInput.click()}
                     disabled={uploading || deleting}
                 >
-                    <i class="fa-solid fa-camera"></i>
+                    <Camera class="w-4 h-4" aria-hidden="true" />
                     {imagePreview ? "Change Photo" : "Take or Choose Photo"}
                 </button>
             </div>
@@ -300,7 +306,7 @@
                     on:click={uploadItem}
                     disabled={!isDirty || !isNameValid || !isDescValid || uploading || deleting}
                 >
-                    <i class="fa-regular fa-floppy-disk"></i>
+                    <Save class="w-4 h-4" aria-hidden="true" />
                     Save Changes
                 </button>
                 <button
@@ -309,7 +315,7 @@
                     on:click={() => (showDeleteModal = true)}
                     disabled={uploading || deleting}
                 >
-                    <i class="fa-solid fa-xmark"></i>
+                    <X class="w-4 h-4" aria-hidden="true" />
                     {deleting ? "Removing..." : "Remove Item"}
                 </button>
             </div>

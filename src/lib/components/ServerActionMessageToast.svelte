@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { X } from "@lucide/svelte";
     import { onDestroy } from "svelte";
     import { fade } from "svelte/transition";
 
@@ -60,7 +61,7 @@
                 aria-label="Dismiss message"
                 on:click={dismiss}
             >
-                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <X class="w-4 h-4" aria-hidden="true" />
             </button>
         </div>
     </div>

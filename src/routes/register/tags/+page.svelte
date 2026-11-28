@@ -3,6 +3,7 @@
     import AuthCheck from "$lib/components/AuthCheck.svelte";
     import NewTagForm from '$lib/components/NewTagForm.svelte';
     import { db, user, userData } from '$lib/firebase';
+    import { ArrowRight, Plus } from '@lucide/svelte';
     import { doc, updateDoc } from 'firebase/firestore';
     import { writable } from "svelte/store";
 
@@ -47,7 +48,7 @@
     {:else}
         <div class="flex flex-col items-center gap-3">
             <button type="button" class="btn btn-primary sm:w-96 w-full min-h-12" on:click={() => showFormStore.set(true)} disabled={completingRegistration}>
-                <i class="fa-solid fa-plus"></i>
+                <Plus class="w-4 h-4" aria-hidden="true" />
                 Create a new tag
             </button>
             {#if userTags.length >= 1}
@@ -56,7 +57,7 @@
                     {#if completingRegistration}
                         <span class="loading loading-dots loading-md"></span>
                     {/if}
-                    Continue <i class="fa-solid fa-arrow-right"></i>
+                    Continue <ArrowRight class="w-4 h-4" aria-hidden="true" />
                 </button>
             {/if}
             {#if errorMessage}

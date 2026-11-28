@@ -8,6 +8,7 @@
     import type { UserItem } from '$lib/customtypes';
     import { userData, userItems } from '$lib/firebase';
     import { sortItems } from '$lib/sortItems';
+    import { ArrowRight, Filter, Plus, X } from '@lucide/svelte';
     import { computeVisibleWindow, getColumnCount } from '$lib/virtualization';
     import { onMount, tick } from 'svelte';
 
@@ -138,16 +139,16 @@
                             aria-label="Clear search"
                             on:click={() => (searchTerm = "")}
                         >
-                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                            <X class="w-4 h-4" aria-hidden="true" />
                         </button>
                     {/if}
                 </label>
                 <a class="btn btn-primary min-h-11 px-3 shrink-0" href={`/${activeUsername}/items/add`}>
-                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    <Plus class="w-4 h-4" aria-hidden="true" />
                     <span>Add</span>
                 </a>
                 <button type="button" class="btn btn-soft min-h-11 px-3 shrink-0" on:click={() => showModal = true}>
-                    <i class="fa-solid fa-filter" aria-hidden="true"></i>
+                    <Filter class="w-4 h-4" aria-hidden="true" />
                     <span>Filter</span>
                     {#if selectedTags.length > 0}
                         <span class="badge badge-primary badge-sm">{selectedTags.length}</span>
@@ -167,7 +168,7 @@
                             on:click={() => removeFilterTag(tag)}
                         >
                             <span># {tag}</span>
-                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                            <X class="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                     {/each}
                 </div>
@@ -193,7 +194,7 @@
                 {:else}
                     <p class="text-base-content/75">You have no items stored yet.</p>
                     <a href={`/${activeUsername}/items/add`} class="btn btn-primary min-h-11 mt-2">
-                        Add your first item <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                        Add your first item <ArrowRight class="w-4 h-4" aria-hidden="true" />
                     </a>
                 {/if}
             </div>
@@ -228,7 +229,7 @@
                         aria-label="Close filter dialog"
                         on:click={() => (showModal = false)}
                     >
-                        <i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i>
+                        <X class="w-5 h-5" aria-hidden="true" />
                     </button>
                 </div>
             </div>

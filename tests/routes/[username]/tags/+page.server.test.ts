@@ -146,4 +146,32 @@ describe('[username]/tags/+page.server actions', () => {
 		});
 		expect(batchCommit).not.toHaveBeenCalled();
 	});
+
+	it('chunks batch commits when updating more than 500 documents', async () => {
+		docGet.mockResolvedValue({
+			exists: true,
+			data: () => ({
+				username: 'alice',
+				tags: ['candles', 'lotions'],
+				registrationComplete: true,
+			}),
+		});
+		const manyDocs = Array.from({ length: 500 }, (_, i) => ({
+			ref: { path: `items/item-${i}` },
+		}));
+		itemsGet.mockResolvedValue({ docs: manyDocs });
+		batchCommit.mockResolvedValue(undefined);
+
+		const event = makeActionEvent({
+			uid: 'uid-1',
+			usernameParam: 'alice',
+			tagName: 'candles',
+		});
+
+		const result = await actions.default(event);
+
+		expect(result).toEqual({ deletedTag: 'candles' });
+		expect(batchUpdate).toHaveBeenCalledTimes(501);
+		expect(batchCommit).toHaveBeenCalledTimes(2);
+	});
 });

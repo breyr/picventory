@@ -29,11 +29,15 @@ interface ItemWithUpdatedAt {
     updatedAt: Date | number;
 }
 
+const EMULATORS_CONNECTED_KEY = Symbol.for("picventory.emulatorsConnected");
+
 // use emulators on dev
-if (isBrowser && PUBLIC_MODE == "dev") {
-    connectAuthEmulator(auth, "http://localhost:9099");
-    connectFirestoreEmulator(db, '127.0.0.1', 8080);
-    connectStorageEmulator(storage, '127.0.0.1', 9199);
+if (isBrowser && PUBLIC_MODE == "dev" && !(globalThis as Record<PropertyKey, unknown>)[EMULATORS_CONNECTED_KEY]) {
+    const emulatorHost = globalThis.window.location.hostname || "localhost";
+    connectAuthEmulator(auth, `http://${emulatorHost}:9099`);
+    connectFirestoreEmulator(db, emulatorHost, 8080);
+    connectStorageEmulator(storage, emulatorHost, 9199);
+    (globalThis as Record<PropertyKey, unknown>)[EMULATORS_CONNECTED_KEY] = true;
 }
 
 // TODO there is an unsubscribing error when signing out

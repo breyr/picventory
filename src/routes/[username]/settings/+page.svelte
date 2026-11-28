@@ -5,6 +5,7 @@
     import type { ItemSortOrder, ThemePreference, UserSettings } from "$lib/customtypes";
     import { db, user, userData } from "$lib/firebase";
     import { applyTheme } from "$lib/theme";
+    import { AlignLeft, ArrowDownAZ, ArrowLeft, Calendar, Check, Clock, Contrast, Image as ImageIcon, Moon, Sun, Tag } from "@lucide/svelte";
     import { doc, updateDoc } from "firebase/firestore";
 
     let saving = false;
@@ -53,7 +54,7 @@
     <main class="flex-1 flex flex-col px-4 py-4 max-w-4xl w-full mx-auto gap-4">
         <div class="flex items-center justify-between">
             <a href={`/${activeUsername}/items`} class="btn btn-ghost btn-sm self-start px-1 text-primary min-h-11">
-                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Items
+                <ArrowLeft class="w-4 h-4" aria-hidden="true" /> Back to Items
             </a>
             {#if saving}
                 <span class="text-xs text-base-content/70 font-medium" role="status">Saving...</span>
@@ -74,7 +75,7 @@
                                 aria-pressed={settings.theme === "system"}
                                 on:click={() => selectTheme("system")}
                             >
-                                <i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i>
+                                <Contrast class="w-4 h-4" aria-hidden="true" />
                                 <span>System</span>
                             </button>
                             <button
@@ -85,7 +86,7 @@
                                 aria-pressed={settings.theme === "light"}
                                 on:click={() => selectTheme("light")}
                             >
-                                <i class="fa-solid fa-sun" aria-hidden="true"></i>
+                                <Sun class="w-4 h-4" aria-hidden="true" />
                                 <span>Light</span>
                             </button>
                             <button
@@ -96,7 +97,7 @@
                                 aria-pressed={settings.theme === "dark"}
                                 on:click={() => selectTheme("dark")}
                             >
-                                <i class="fa-solid fa-moon" aria-hidden="true"></i>
+                                <Moon class="w-4 h-4" aria-hidden="true" />
                                 <span>Dark</span>
                             </button>
                         </div>
@@ -113,7 +114,7 @@
                                 aria-pressed={settings.itemSortOrder === "newest"}
                                 on:click={() => selectSortOrder("newest")}
                             >
-                                <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                                <Clock class="w-4 h-4" aria-hidden="true" />
                                 <span>Newest First</span>
                             </button>
                             <button
@@ -124,7 +125,7 @@
                                 aria-pressed={settings.itemSortOrder === "alphabetical"}
                                 on:click={() => selectSortOrder("alphabetical")}
                             >
-                                <i class="fa-solid fa-arrow-down-a-z" aria-hidden="true"></i>
+                                <ArrowDownAZ class="w-4 h-4" aria-hidden="true" />
                                 <span>A–Z</span>
                             </button>
                         </div>
@@ -138,7 +139,7 @@
 
                     <div class="flex items-center justify-between gap-3 px-3.5 py-3">
                         <div class="flex items-center gap-3">
-                            <i class="fa-solid fa-align-left text-base-content/70 w-4 text-center" aria-hidden="true"></i>
+                            <AlignLeft class="w-4 h-4 text-base-content/70 shrink-0" aria-hidden="true" />
                             <div class="flex flex-col">
                                 <span class="font-semibold text-sm">Descriptions</span>
                                 <span class="text-xs text-base-content/75">Item notes under the title</span>
@@ -155,7 +156,7 @@
                             on:click={() => toggleSetting("showDescriptionOnCards")}
                         >
                             {#if settings.showDescriptionOnCards}
-                                <i class="fa-solid fa-check" aria-hidden="true"></i> Shown
+                                <Check class="w-4 h-4" aria-hidden="true" /> Shown
                             {:else}
                                 Hidden
                             {/if}
@@ -164,7 +165,7 @@
 
                     <div class="flex items-center justify-between gap-3 px-3.5 py-3">
                         <div class="flex items-center gap-3">
-                            <i class="fa-solid fa-tags text-base-content/70 w-4 text-center" aria-hidden="true"></i>
+                            <Tag class="w-4 h-4 text-base-content/70 shrink-0" aria-hidden="true" />
                             <div class="flex flex-col">
                                 <span class="font-semibold text-sm">Tags</span>
                                 <span class="text-xs text-base-content/75">Tag badges on each card</span>
@@ -181,7 +182,7 @@
                             on:click={() => toggleSetting("showTagsOnCards")}
                         >
                             {#if settings.showTagsOnCards}
-                                <i class="fa-solid fa-check" aria-hidden="true"></i> Shown
+                                <Check class="w-4 h-4" aria-hidden="true" /> Shown
                             {:else}
                                 Hidden
                             {/if}
@@ -190,7 +191,7 @@
 
                     <div class="flex items-center justify-between gap-3 px-3.5 py-3">
                         <div class="flex items-center gap-3">
-                            <i class="fa-regular fa-calendar text-base-content/70 w-4 text-center" aria-hidden="true"></i>
+                            <Calendar class="w-4 h-4 text-base-content/70 shrink-0" aria-hidden="true" />
                             <div class="flex flex-col">
                                 <span class="font-semibold text-sm">Added & Updated Dates</span>
                                 <span class="text-xs text-base-content/75">Compact dates at bottom</span>
@@ -207,7 +208,7 @@
                             on:click={() => toggleSetting("showTimestampsOnCards")}
                         >
                             {#if settings.showTimestampsOnCards}
-                                <i class="fa-solid fa-check" aria-hidden="true"></i> Shown
+                                <Check class="w-4 h-4" aria-hidden="true" /> Shown
                             {:else}
                                 Hidden
                             {/if}
@@ -219,8 +220,8 @@
             <div class="lg:col-span-2 lg:sticky lg:top-4 flex flex-col gap-2" aria-hidden="true">
                 <span class="text-xs font-semibold uppercase tracking-wide text-base-content/70">Live Card Preview</span>
                 <div class="card bg-base-200 border border-base-300 shadow-sm w-full overflow-hidden">
-                    <div class="h-20 w-full bg-base-300 flex items-center justify-center text-base-content/40 text-2xl">
-                        <i class="fa-regular fa-image"></i>
+                    <div class="h-20 w-full bg-base-300 flex items-center justify-center text-base-content/40">
+                        <ImageIcon class="w-6 h-6" aria-hidden="true" />
                     </div>
                     <div class="card-body p-3.5 gap-1.5">
                         <div class="flex items-center justify-between gap-2">

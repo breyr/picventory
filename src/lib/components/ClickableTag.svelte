@@ -1,5 +1,6 @@
 <script lang="ts">
     import { selectedFilterTagsStore, selectedNewItemTagsStore } from "$lib/customStores";
+    import { Check, Plus } from "@lucide/svelte";
 
     export let text: string;
     export let storeName: "filter" | "new item";
@@ -33,9 +34,9 @@
     on:click={handleClick}
 >
     {#if !thisTagSelected}
-        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        <Plus class="w-4 h-4" aria-hidden="true" />
     {:else}
-        <i class="fa-solid fa-check" aria-hidden="true"></i>
+        <Check class="w-4 h-4" aria-hidden="true" />
     {/if}
     # {text}
 </button>

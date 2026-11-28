@@ -3,6 +3,7 @@
     import type { UserItem } from '$lib/customtypes';
     import { formatTimestamp } from '$lib/formatDate';
     import { userData } from '$lib/firebase';
+    import { Image as ImageIcon } from '@lucide/svelte';
     import { onMount } from 'svelte';
 
     export let item: { id: string; data: UserItem };
@@ -100,8 +101,8 @@
             {#if !imgLoaded}
                 <div class="absolute inset-0 z-10 skeleton motion-reduce:animate-none"></div>
             {:else if imgError}
-                <div class="absolute inset-0 z-10 flex items-center justify-center text-base-content/40 text-4xl">
-                    <i class="fa-regular fa-image" aria-hidden="true"></i>
+                <div class="absolute inset-0 z-10 flex items-center justify-center text-base-content/40">
+                    <ImageIcon class="w-10 h-10" aria-hidden="true" />
                 </div>
             {/if}
         </figure>

@@ -1,3 +1,21 @@
+const ALLOWED_IMAGE_TYPES = new Set([
+	'image/jpeg',
+	'image/png',
+	'image/webp',
+	'image/gif',
+	'image/heic',
+	'image/heif',
+]);
+
+export const INVALID_IMAGE_ERROR = 'Please select a JPEG, PNG, WebP, GIF, or HEIC image.';
+
+/**
+ * Returns true if the file's MIME type is one of the allowed raster image formats.
+ */
+export function isAllowedImageFile(file: Pick<File, 'type'>): boolean {
+	return ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase());
+}
+
 export interface CompressOptions {
 	maxDimension?: number;
 	quality?: number;

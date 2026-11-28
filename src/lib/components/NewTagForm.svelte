@@ -3,6 +3,7 @@
 	import { db, user } from '$lib/firebase';
 	import { isValidSlugName, SLUG_ERROR } from "$lib/validation";
 	import { arrayUnion, doc, getDoc, updateDoc } from 'firebase/firestore';
+	import { Plus } from "@lucide/svelte";
 	import { onDestroy } from "svelte";
 	import { quintOut } from "svelte/easing";
 	import type { Writable } from "svelte/store";
@@ -124,7 +125,7 @@
                 {#if saving}
                     <span class="loading loading-dots loading-sm"></span>
                 {:else}
-                    <i class="fa-solid fa-plus"></i>
+                    <Plus class="w-4 h-4" aria-hidden="true" />
                 {/if}
                 Add Tag
             </button>

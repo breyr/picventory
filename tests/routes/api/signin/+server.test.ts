@@ -42,12 +42,49 @@ describe('/api/signin', () => {
 			expiresIn: 60 * 60 * 24 * 7 * 1000,
 		});
 		expect(cookies.set).toHaveBeenCalledWith('__session', 'session-cookie-value', {
-			maxAge: 60 * 60 * 24 * 7 * 1000,
+			maxAge: 60 * 60 * 24 * 7,
 			httpOnly: true,
 			secure: true,
+			sameSite: 'lax',
 			path: '/',
 		});
 		expect(body).toEqual({ status: 'signedIn' });
+	});
+
+	it('POST throws 400 when idToken is missing or invalid JSON', async () => {
+		const cookies = { set: vi.fn() };
+		const missingTokenReq = new Request('http://localhost/api/signin', {
+			method: 'POST',
+			body: JSON.stringify({ idToken: '' }),
+		});
+
+		await expect(
+			POST({ request: missingTokenReq, cookies } as unknown as Parameters<typeof POST>[0]),
+		).rejects.toMatchObject({ status: 400 });
+
+		const badJsonReq = new Request('http://localhost/api/signin', {
+			method: 'POST',
+			body: 'not-json',
+		});
+
+		await expect(
+			POST({ request: badJsonReq, cookies } as unknown as Parameters<typeof POST>[0]),
+		).rejects.toMatchObject({ status: 400 });
+		expect(verifyIdToken).not.toHaveBeenCalled();
+	});
+
+	it('POST throws 401 when verifyIdToken rejects', async () => {
+		verifyIdToken.mockRejectedValue(new Error('invalid token'));
+		const cookies = { set: vi.fn() };
+		const request = new Request('http://localhost/api/signin', {
+			method: 'POST',
+			body: JSON.stringify({ idToken: 'bad-token' }),
+		});
+
+		await expect(
+			POST({ request, cookies } as unknown as Parameters<typeof POST>[0]),
+		).rejects.toMatchObject({ status: 401 });
+		expect(cookies.set).not.toHaveBeenCalled();
 	});
 
 	it('POST throws 401 when auth_time is older than 5 minutes', async () => {

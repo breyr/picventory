@@ -4,6 +4,7 @@
     import NotificationToast from "$lib/components/NotificationToast.svelte";
     import { notificationStore } from "$lib/customStores";
     import { auth, user, userData } from "$lib/firebase";
+    import { Images, LogOut, Menu, Plus, Settings, Tag } from "@lucide/svelte";
     import { signOut } from "firebase/auth";
     import type { Snippet } from "svelte";
     import { fly } from "svelte/transition";
@@ -15,6 +16,12 @@
     let dropdownEl: HTMLDivElement | undefined;
 
     const activeUsername = $derived($userData?.username ?? page.params.username ?? "");
+
+    $effect(() => {
+        if ($userData?.username && page.params.username && $userData.username !== page.params.username) {
+            goto(`/${$userData.username}/items`);
+        }
+    });
 
     const currentRoute = $derived.by(() => {
         const routeId = page.route.id ?? "";
@@ -74,7 +81,7 @@
                     aria-haspopup="menu"
                     onclick={() => (menuOpen = !menuOpen)}
                 >
-                    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+                    <Menu class="w-4 h-4" aria-hidden="true" />
                     <span>Menu</span>
                 </button>
                 {#if menuOpen}
@@ -89,7 +96,7 @@
                                 class="btn btn-ghost justify-start min-h-11 gap-3"
                                 onclick={() => (menuOpen = false)}
                             >
-                                <i class="fa-solid fa-images w-4 text-center" aria-hidden="true"></i>
+                                <Images class="w-4 h-4 shrink-0" aria-hidden="true" />
                                 <span>My Items</span>
                             </a>
                         </li>
@@ -100,7 +107,7 @@
                                 class="btn btn-ghost justify-start min-h-11 gap-3"
                                 onclick={() => (menuOpen = false)}
                             >
-                                <i class="fa-solid fa-tags w-4 text-center" aria-hidden="true"></i>
+                                <Tag class="w-4 h-4 shrink-0" aria-hidden="true" />
                                 <span>My Tags</span>
                             </a>
                         </li>
@@ -111,7 +118,7 @@
                                 class="btn btn-ghost justify-start min-h-11 gap-3"
                                 onclick={() => (menuOpen = false)}
                             >
-                                <i class="fa-solid fa-plus w-4 text-center" aria-hidden="true"></i>
+                                <Plus class="w-4 h-4 shrink-0" aria-hidden="true" />
                                 <span>Add Item</span>
                             </a>
                         </li>
@@ -122,7 +129,7 @@
                                 class="btn btn-ghost justify-start min-h-11 gap-3"
                                 onclick={() => (menuOpen = false)}
                             >
-                                <i class="fa-solid fa-gear w-4 text-center" aria-hidden="true"></i>
+                                <Settings class="w-4 h-4 shrink-0" aria-hidden="true" />
                                 <span>Settings</span>
                             </a>
                         </li>
@@ -134,7 +141,7 @@
                                 disabled={signingOut}
                                 onclick={signOutSSR}
                             >
-                                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+                                <LogOut class="w-4 h-4 shrink-0" aria-hidden="true" />
                                 <span>{signingOut ? "Signing Out..." : "Sign Out"}</span>
                             </button>
                         </li>

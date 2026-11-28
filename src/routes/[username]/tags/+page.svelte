@@ -6,6 +6,7 @@
 	import ServerActionMessageToast from "$lib/components/ServerActionMessageToast.svelte";
 	import { notificationStore } from "$lib/customStores";
 	import { userData } from "$lib/firebase";
+	import { Plus, X } from "@lucide/svelte";
 	import { writable } from "svelte/store";
 	import type { ActionData } from "./$types";
 
@@ -45,7 +46,7 @@
                 <NewTagForm {showFormStore} />
             {:else}
                 <button type="button" class="btn btn-primary w-full min-h-12" on:click={() => showFormStore.set(!$showFormStore)}>
-                    <i class="fa-solid fa-plus"></i>
+                    <Plus class="w-4 h-4" aria-hidden="true" />
                     Add a New Tag
                 </button>
             {/if}
@@ -74,7 +75,7 @@
                             disabled={deletingTag}
                             on:click={() => promptDeleteTag(tag)}
                         >
-                            <i class="fa-solid fa-xmark"></i>
+                            <X class="w-4 h-4" aria-hidden="true" />
                             <span>Remove</span>
                         </button>
                     </div>

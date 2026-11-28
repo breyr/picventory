@@ -2,6 +2,7 @@
     import AuthCheck from "$lib/components/AuthCheck.svelte";
     import { db, user, userData } from "$lib/firebase";
     import { isValidSlugName, SLUG_ERROR } from "$lib/validation";
+    import { ArrowRight } from "@lucide/svelte";
     import { doc, getDoc, writeBatch } from "firebase/firestore";
     import { onDestroy } from "svelte";
 
@@ -83,7 +84,7 @@
             </p>
             <p class="italic text-sm text-base-content/70">(usernames cannot be changed)</p>
             <a class="btn btn-primary my-3 w-full sm:w-96 min-h-12" href="/register/tags">
-                Continue <i class="fa-solid fa-arrow-right"></i>
+                Continue <ArrowRight class="w-4 h-4" aria-hidden="true" />
             </a>
         </div>
     {:else}

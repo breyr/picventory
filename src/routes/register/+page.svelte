@@ -2,6 +2,7 @@
     import { goto } from '$app/navigation';
     import ProviderButton from '$lib/components/ProviderButton.svelte';
     import { auth, user, userData } from '$lib/firebase';
+    import { ArrowRight } from '@lucide/svelte';
     import { signOut } from 'firebase/auth';
     import { writable } from "svelte/store";
     import { fly } from 'svelte/transition';
@@ -45,7 +46,7 @@
                 on:click={async () => await goto("/register/username")}
                 disabled={signingOut}
             >
-                Continue <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                Continue <ArrowRight class="w-4 h-4" aria-hidden="true" />
             </button>
             <button
                 type="button"

@@ -37,8 +37,25 @@ describe('hooks.server handle', () => {
 
 		const response = await handle({ event, resolve });
 
-		expect(verifySessionCookie).toHaveBeenCalledWith('valid-cookie');
+		expect(verifySessionCookie).toHaveBeenCalledWith('valid-cookie', true);
 		expect(event.locals.userID).toBe('user-123');
+		expect(resolve).toHaveBeenCalledWith(event);
+		expect(response).toBe(expectedResponse);
+		expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+		expect(response.headers.get('X-Frame-Options')).toBe('DENY');
+		expect(response.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+		expect(response.headers.get('Content-Security-Policy')).toContain("default-src 'self'");
+	});
+
+	it('sets locals.userID to null without verifying when cookie is missing', async () => {
+		const event = makeEvent(undefined);
+		const expectedResponse = new Response('ok');
+		const resolve = vi.fn().mockResolvedValue(expectedResponse);
+
+		const response = await handle({ event, resolve });
+
+		expect(verifySessionCookie).not.toHaveBeenCalled();
+		expect(event.locals.userID).toBeNull();
 		expect(resolve).toHaveBeenCalledWith(event);
 		expect(response).toBe(expectedResponse);
 	});

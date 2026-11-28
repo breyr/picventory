@@ -3,7 +3,8 @@
     import ClickableTag from "$lib/components/ClickableTag.svelte";
     import { notificationStore, selectedNewItemTagsStore } from "$lib/customStores";
     import { db, storage, user, userData } from "$lib/firebase";
-    import { compressImage } from "$lib/imageCompression";
+    import { compressImage, INVALID_IMAGE_ERROR, isAllowedImageFile } from "$lib/imageCompression";
+    import { ArrowLeft, Camera, Image as ImageIcon, RotateCcw, Save } from "@lucide/svelte";
     import { isValidItemDescription, isValidItemName, ITEM_DESC_ERROR, ITEM_NAME_ERROR } from "$lib/validation";
     import { collection, doc, setDoc } from "firebase/firestore";
     import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
@@ -38,9 +39,13 @@
     function handleFileSelect(event: Event) {
         const input = event.currentTarget as HTMLInputElement;
         const selected = input.files?.[0] ?? null;
-        if (selected) {
-            updatePhotoPreview(selected);
+        if (!selected) return;
+        if (!isAllowedImageFile(selected)) {
+            input.value = "";
+            notificationStore.set(INVALID_IMAGE_ERROR);
+            return;
         }
+        updatePhotoPreview(selected);
     }
 
     function resetFields() {
@@ -98,7 +103,7 @@
 <AuthCheck>
     <main class="flex-1 flex flex-col px-4 py-4 sm:w-2/3 max-w-xl w-full sm:mx-auto gap-3">
         <a href={`/${$userData?.username}/items`} class="btn btn-ghost btn-sm self-start px-1 text-primary min-h-11">
-            <i class="fa-solid fa-arrow-left"></i> Back to Items
+            <ArrowLeft class="w-4 h-4" aria-hidden="true" /> Back to Items
         </a>
 
         <div class="border-2 border-dashed border-base-300 rounded-box p-4 bg-base-200/40 flex flex-col items-center gap-3">
@@ -111,8 +116,8 @@
                     <img src={imagePreview} alt="preview" class="w-full h-full object-cover" />
                 </div>
             {:else}
-                <div class="border border-base-300 bg-base-100 text-6xl rounded-box h-32 w-32 flex items-center justify-center text-base-content/50">
-                    <i class="fa-regular fa-image"></i>
+                <div class="border border-base-300 bg-base-100 rounded-box h-32 w-32 flex items-center justify-center text-base-content/50">
+                    <ImageIcon class="w-12 h-12" aria-hidden="true" />
                 </div>
             {/if}
             <input
@@ -129,7 +134,7 @@
                 on:click={() => fileInput.click()}
                 disabled={uploading}
             >
-                <i class="fa-solid fa-camera"></i>
+                <Camera class="w-4 h-4" aria-hidden="true" />
                 {imagePreview ? "Change Photo" : "Take or Choose Photo"}
             </button>
         </div>
@@ -190,12 +195,12 @@
                 on:click={uploadItem}
                 disabled={!isDirty || !isNameValid || !isDescValid || !newItemPhoto || uploading}
             >
-                <i class="fa-regular fa-floppy-disk"></i>
+                <Save class="w-4 h-4" aria-hidden="true" />
                 Save Item
             </button>
             {#if isDirty}
                 <button type="button" class="btn btn-outline w-full min-h-11" on:click={resetFields} disabled={uploading}>
-                    <i class="fa-solid fa-rotate-left"></i>
+                    <RotateCcw class="w-4 h-4" aria-hidden="true" />
                     Restart
                 </button>
             {/if}
