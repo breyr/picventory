@@ -23,6 +23,7 @@
     $: userTags = $userData?.tags ?? [];
     $: filteredTags = userTags.filter(t => t.toLowerCase().includes(searchTerm.toLowerCase()));
     $: filteredTagsLength = filteredTags.length;
+    $: prefillTagName = filteredTagsLength === 0 ? searchTerm.trim() : "";
 
     function promptDeleteTag(tag: string) {
         pendingTagDelete = tag;
@@ -41,9 +42,19 @@
             <label class="input w-full min-w-0 min-h-12 flex items-center gap-2">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-4 h-4 opacity-70 shrink-0" aria-hidden="true"><path fill-rule="evenodd" d="M9.965 11.026a5 5 0 1 1 1.06-1.06l2.755 2.754a.75.75 0 1 1-1.06 1.06l-2.755-2.754ZM10.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z" clip-rule="evenodd" /></svg>
                 <input type="text" class="grow min-w-0 text-base" placeholder="Search tags..." aria-label="Search tags" bind:value={searchTerm}/>
+                {#if searchTerm}
+                    <button
+                        type="button"
+                        class="btn btn-ghost btn-xs min-h-8 min-w-8 px-1.5"
+                        aria-label="Clear tag search"
+                        on:click={() => (searchTerm = "")}
+                    >
+                        <X class="w-4 h-4" aria-hidden="true" />
+                    </button>
+                {/if}
             </label>
             {#if $showFormStore}
-                <NewTagForm {showFormStore} />
+                <NewTagForm {showFormStore} initialTagName={prefillTagName} />
             {:else}
                 <button type="button" class="btn btn-primary w-full min-h-12" on:click={() => showFormStore.set(!$showFormStore)}>
                     <Plus class="w-4 h-4" aria-hidden="true" />

@@ -4,14 +4,15 @@
 	import { isValidSlugName, SLUG_ERROR } from "$lib/validation";
 	import { arrayUnion, doc, getDoc, updateDoc } from 'firebase/firestore';
 	import { Plus } from "@lucide/svelte";
-	import { onDestroy } from "svelte";
+	import { onDestroy, onMount } from "svelte";
 	import { quintOut } from "svelte/easing";
 	import type { Writable } from "svelte/store";
 	import { slide } from "svelte/transition";
 
     export let showFormStore: Writable<boolean>;
+    export let initialTagName = "";
 
-    let newTagName = "";
+    let newTagName = initialTagName;
     let loading = false;
     let isAvailable = false;
     let saving = false;
@@ -21,6 +22,12 @@
     $: isValid = isValidSlugName(newTagName);
     $: isTouched = newTagName.length > 0;
     $: isTaken = isValid && !isAvailable && !loading && !errorMessage;
+
+    onMount(() => {
+        if (newTagName) {
+            checkTagAvailability();
+        }
+    });
 
     onDestroy(() => {
         clearTimeout(debounceTimer);

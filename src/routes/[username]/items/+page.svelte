@@ -143,13 +143,13 @@
                         </button>
                     {/if}
                 </label>
-                <a class="btn btn-primary min-h-11 px-3 shrink-0" href={`/${activeUsername}/items/add`}>
+                <a class="btn btn-primary min-h-11 min-w-11 px-3 shrink-0" aria-label="Add item" href={`/${activeUsername}/items/add`}>
                     <Plus class="w-4 h-4" aria-hidden="true" />
-                    <span>Add</span>
+                    <span class="hidden sm:inline">Add</span>
                 </a>
-                <button type="button" class="btn btn-soft min-h-11 px-3 shrink-0" on:click={() => showModal = true}>
+                <button type="button" class="btn btn-soft min-h-11 min-w-11 px-3 shrink-0" aria-label="Filter items by tag" on:click={() => showModal = true}>
                     <Filter class="w-4 h-4" aria-hidden="true" />
-                    <span>Filter</span>
+                    <span class="hidden sm:inline">Filter</span>
                     {#if selectedTags.length > 0}
                         <span class="badge badge-primary badge-sm">{selectedTags.length}</span>
                     {/if}
