@@ -127,7 +127,7 @@
 
 <AuthCheck>
     <main class="flex-1 px-4 pb-6 sm:w-4/5 max-w-5xl w-full sm:mx-auto flex flex-col gap-3">
-        <div class="sticky top-0 z-10 bg-base-100/95 backdrop-blur-sm border-b border-base-300 -mx-4 px-4 py-2">
+        <div class="sticky top-14 z-20 bg-base-100/95 backdrop-blur-sm border-b border-base-300 -mx-4 px-4 py-2">
             <div class="flex items-center gap-2">
                 <label class="input flex-1 min-w-0 min-h-11 flex items-center gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-4 h-4 opacity-70 shrink-0" aria-hidden="true"><path fill-rule="evenodd" d="M9.965 11.026a5 5 0 1 1 1.06-1.06l2.755 2.754a.75.75 0 1 1-1.06 1.06l-2.755-2.754ZM10.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z" clip-rule="evenodd" /></svg>

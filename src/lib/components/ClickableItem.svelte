@@ -94,10 +94,10 @@
     on:click={rememberSelectedItem}
     class="block w-full h-full"
 >
-    <div class="card bg-base-200 border border-base-300 shadow-sm hover:shadow-md transition-all duration-200 w-full h-full overflow-hidden flex flex-col">
+    <div class="card bg-base-200 border border-base-300 shadow-sm hover:shadow-md active:scale-[0.99] transition-all duration-200 w-full h-full overflow-hidden flex flex-col">
         <figure class="h-48 w-full relative overflow-hidden shrink-0 isolate bg-base-300/50">
             <img alt="" aria-hidden="true" class="absolute inset-0 w-full h-full object-cover blur-sm scale-105" class:hidden={imgError} bind:this={blurredImg} />
-            <img alt="" class="w-3/4 h-3/4 object-contain absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 fade-in" class:hidden={imgError} bind:this={img} class:loaded={imgLoaded} />
+            <img alt="" class="w-full h-full object-contain relative z-[1] fade-in" class:hidden={imgError} bind:this={img} class:loaded={imgLoaded} />
             {#if !imgLoaded}
                 <div class="absolute inset-0 z-10 skeleton motion-reduce:animate-none"></div>
             {:else if imgError}
@@ -107,10 +107,7 @@
             {/if}
         </figure>
         <div class="card-body p-4 gap-2 flex-1 flex flex-col">
-            <div class="flex items-center justify-between gap-2 min-w-0">
-                <h2 class="card-title text-lg font-bold truncate min-w-0">{item.data.name}</h2>
-                <span class="text-xs font-medium text-base-content/75 shrink-0">Tap to edit <span aria-hidden="true">›</span></span>
-            </div>
+            <h2 class="card-title text-lg font-bold truncate">{item.data.name}</h2>
             {#if showDescription && item.data.description}
                 <p class="text-sm text-base-content/75 line-clamp-2">{item.data.description}</p>
             {/if}

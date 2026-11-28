@@ -4,16 +4,16 @@
     import NotificationToast from "$lib/components/NotificationToast.svelte";
     import { notificationStore } from "$lib/customStores";
     import { auth, user, userData } from "$lib/firebase";
-    import { Images, LogOut, Menu, Plus, Settings, Tag } from "@lucide/svelte";
+    import { ArrowUp, Images, LogOut, Menu, Plus, Settings, Tag, X } from "@lucide/svelte";
     import { signOut } from "firebase/auth";
     import type { Snippet } from "svelte";
     import { fly } from "svelte/transition";
 
     let { children }: { children: Snippet } = $props();
     let avatarFailed = $state(false);
-    let menuOpen = $state(false);
+    let drawerOpen = $state(false);
     let signingOut = $state(false);
-    let dropdownEl: HTMLDivElement | undefined;
+    let scrollY = $state(0);
 
     const activeUsername = $derived($userData?.username ?? page.params.username ?? "");
 
@@ -23,8 +23,9 @@
         }
     });
 
+    const routeId = $derived(page.route.id ?? "");
+
     const currentRoute = $derived.by(() => {
-        const routeId = page.route.id ?? "";
         if (routeId.includes("edit")) return "Edit Item";
         if (routeId.includes("add")) return "Add Item";
         const [, lastPart = ""] = routeId.split("/[username]");
@@ -36,16 +37,42 @@
         (activeUsername[0] ?? $user?.displayName?.[0] ?? "?").toUpperCase(),
     );
 
-    function handleWindowClick(event: MouseEvent) {
-        if (menuOpen && dropdownEl && event.target instanceof Node && !dropdownEl.contains(event.target)) {
-            menuOpen = false;
+    const navItems = $derived([
+        {
+            label: "My Items",
+            href: `/${activeUsername}/items`,
+            icon: Images,
+            active: routeId === "/[username]/items" || routeId.includes("/items/edit"),
+        },
+        {
+            label: "My Tags",
+            href: `/${activeUsername}/tags`,
+            icon: Tag,
+            active: routeId === "/[username]/tags",
+        },
+        {
+            label: "Add Item",
+            href: `/${activeUsername}/items/add`,
+            icon: Plus,
+            active: routeId === "/[username]/items/add",
+        },
+        {
+            label: "Settings",
+            href: `/${activeUsername}/settings`,
+            icon: Settings,
+            active: routeId === "/[username]/settings",
+        },
+    ]);
+
+    function handleWindowKeydown(event: KeyboardEvent) {
+        if (drawerOpen && event.key === "Escape") {
+            drawerOpen = false;
         }
     }
 
-    function handleWindowKeydown(event: KeyboardEvent) {
-        if (menuOpen && event.key === "Escape") {
-            menuOpen = false;
-        }
+    function scrollToTop() {
+        const reducedMotion = globalThis.window?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+        globalThis.window?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
     }
 
     async function signOutSSR() {
@@ -57,7 +84,7 @@
                 throw new Error("Sign-out request failed");
             }
             await signOut(auth);
-            menuOpen = false;
+            drawerOpen = false;
             await goto("/");
         } catch {
             notificationStore.set("Could not sign out. Please try again.");
@@ -67,113 +94,117 @@
     }
 </script>
 
-<svelte:window onclick={handleWindowClick} onkeydown={handleWindowKeydown} />
+<svelte:window bind:scrollY={scrollY} onkeydown={handleWindowKeydown} />
 
-<!-- nav bar -->
-<div class="flex-1 flex flex-col w-full" in:fly={{ x: "100%", duration: 250 }}>
-    <header class="navbar bg-base-100 border-b border-base-300 px-3">
-        <div class="navbar-start">
-            <div class="relative" bind:this={dropdownEl}>
+<div class="drawer lg:drawer-open flex-1 w-full" in:fly={{ x: "100%", duration: 250 }}>
+    <input id="app-drawer" type="checkbox" class="drawer-toggle" bind:checked={drawerOpen} />
+
+    <div class="drawer-content flex flex-col min-w-0">
+        <header class="navbar sticky top-0 z-30 min-h-14 h-14 bg-base-100/95 backdrop-blur-sm border-b border-base-300 px-3">
+            <div class="navbar-start">
+                <label
+                    for="app-drawer"
+                    class="btn btn-ghost btn-square min-h-11 min-w-11 lg:hidden"
+                    aria-label="Open navigation menu"
+                >
+                    <Menu class="w-5 h-5" aria-hidden="true" />
+                </label>
+            </div>
+            <div class="navbar-center">
+                <p class="font-bold text-base">{currentRoute}</p>
+            </div>
+            <div class="navbar-end gap-2">
+                {#if $user?.photoURL && !avatarFailed}
+                    <div class="avatar">
+                        <div class="w-9 rounded-full ring-1 ring-base-300">
+                            <img
+                                src={$user.photoURL}
+                                alt={activeUsername || "Profile"}
+                                referrerpolicy="no-referrer"
+                                onerror={() => (avatarFailed = true)}
+                            />
+                        </div>
+                    </div>
+                {:else}
+                    <div class="avatar avatar-placeholder">
+                        <div class="bg-primary text-primary-content w-9 rounded-full">
+                            <span class="text-sm font-bold">{userInitial}</span>
+                        </div>
+                    </div>
+                {/if}
+                <span class="text-sm text-base-content/75 font-medium hidden sm:inline">@{activeUsername}</span>
+            </div>
+        </header>
+
+        {@render children()}
+        {#if scrollY > 180}
+            <button
+                type="button"
+                class="btn btn-circle btn-primary shadow-lg fixed right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-30 min-h-12 min-w-12"
+                aria-label="Scroll to top"
+                onclick={scrollToTop}
+            >
+                <ArrowUp class="w-5 h-5" aria-hidden="true" />
+            </button>
+        {/if}
+        <NotificationToast />
+    </div>
+
+    <aside class="drawer-side z-40">
+        <label for="app-drawer" aria-label="Close navigation menu" class="drawer-overlay"></label>
+        <div class="w-64 min-h-full bg-base-200 border-r border-base-300 p-4 flex flex-col justify-between gap-4">
+            <div class="flex flex-col gap-4">
+                <div class="flex items-center justify-between px-1">
+                    <a
+                        href={`/${activeUsername}/items`}
+                        class="text-lg font-bold tracking-tight"
+                        onclick={() => (drawerOpen = false)}
+                    >
+                        Picventory
+                    </a>
+                    <button
+                        type="button"
+                        class="btn btn-ghost btn-sm btn-square min-h-11 min-w-11 lg:hidden"
+                        aria-label="Close navigation menu"
+                        onclick={() => (drawerOpen = false)}
+                    >
+                        <X class="w-5 h-5" aria-hidden="true" />
+                    </button>
+                </div>
+
+                <nav aria-label="Primary navigation">
+                    <ul class="flex flex-col gap-1.5">
+                        {#each navItems as item (item.href)}
+                            {@const Icon = item.icon}
+                            <li>
+                                <a
+                                    href={item.href}
+                                    class="btn justify-start min-h-11 gap-3 w-full"
+                                    class:btn-primary={item.active}
+                                    class:btn-ghost={!item.active}
+                                    aria-current={item.active ? "page" : undefined}
+                                    onclick={() => (drawerOpen = false)}
+                                >
+                                    <Icon class="w-4 h-4 shrink-0" aria-hidden="true" />
+                                    <span>{item.label}</span>
+                                </a>
+                            </li>
+                        {/each}
+                    </ul>
+                </nav>
+            </div>
+
+            <div class="border-t border-base-300 pt-3">
                 <button
                     type="button"
-                    class="btn btn-ghost btn-sm border border-base-300 min-h-11 gap-2 px-3"
-                    aria-expanded={menuOpen}
-                    aria-haspopup="menu"
-                    onclick={() => (menuOpen = !menuOpen)}
+                    class="btn btn-soft btn-error min-h-11 gap-2 w-full"
+                    disabled={signingOut}
+                    onclick={signOutSSR}
                 >
-                    <Menu class="w-4 h-4" aria-hidden="true" />
-                    <span>Menu</span>
+                    <LogOut class="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{signingOut ? "Signing Out..." : "Sign Out"}</span>
                 </button>
-                {#if menuOpen}
-                    <ul
-                        role="menu"
-                        class="menu absolute left-0 mt-2 z-30 p-2 shadow-lg rounded-box w-56 bg-base-200 border border-base-300 gap-1.5"
-                    >
-                        <li role="none">
-                            <a
-                                role="menuitem"
-                                href={`/${activeUsername}/items`}
-                                class="btn btn-ghost justify-start min-h-11 gap-3"
-                                onclick={() => (menuOpen = false)}
-                            >
-                                <Images class="w-4 h-4 shrink-0" aria-hidden="true" />
-                                <span>My Items</span>
-                            </a>
-                        </li>
-                        <li role="none">
-                            <a
-                                role="menuitem"
-                                href={`/${activeUsername}/tags`}
-                                class="btn btn-ghost justify-start min-h-11 gap-3"
-                                onclick={() => (menuOpen = false)}
-                            >
-                                <Tag class="w-4 h-4 shrink-0" aria-hidden="true" />
-                                <span>My Tags</span>
-                            </a>
-                        </li>
-                        <li role="none">
-                            <a
-                                role="menuitem"
-                                href={`/${activeUsername}/items/add`}
-                                class="btn btn-ghost justify-start min-h-11 gap-3"
-                                onclick={() => (menuOpen = false)}
-                            >
-                                <Plus class="w-4 h-4 shrink-0" aria-hidden="true" />
-                                <span>Add Item</span>
-                            </a>
-                        </li>
-                        <li role="none">
-                            <a
-                                role="menuitem"
-                                href={`/${activeUsername}/settings`}
-                                class="btn btn-ghost justify-start min-h-11 gap-3"
-                                onclick={() => (menuOpen = false)}
-                            >
-                                <Settings class="w-4 h-4 shrink-0" aria-hidden="true" />
-                                <span>Settings</span>
-                            </a>
-                        </li>
-                        <li role="none" class="border-t border-base-300 pt-2 mt-1">
-                            <button
-                                role="menuitem"
-                                type="button"
-                                class="btn btn-primary min-h-11 gap-2 w-full"
-                                disabled={signingOut}
-                                onclick={signOutSSR}
-                            >
-                                <LogOut class="w-4 h-4 shrink-0" aria-hidden="true" />
-                                <span>{signingOut ? "Signing Out..." : "Sign Out"}</span>
-                            </button>
-                        </li>
-                    </ul>
-                {/if}
             </div>
         </div>
-        <div class="navbar-center">
-            <p class="font-bold text-base">{currentRoute}</p>
-        </div>
-        <div class="navbar-end gap-2">
-            {#if $user?.photoURL && !avatarFailed}
-                <div class="avatar">
-                    <div class="w-9 rounded-full ring-1 ring-base-300">
-                        <img
-                            src={$user.photoURL}
-                            alt={activeUsername || "Profile"}
-                            referrerpolicy="no-referrer"
-                            onerror={() => (avatarFailed = true)}
-                        />
-                    </div>
-                </div>
-            {:else}
-                <div class="avatar avatar-placeholder">
-                    <div class="bg-primary text-primary-content w-9 rounded-full">
-                        <span class="text-sm font-bold">{userInitial}</span>
-                    </div>
-                </div>
-            {/if}
-            <span class="text-sm text-base-content/75 font-medium hidden sm:inline">@{activeUsername}</span>
-        </div>
-    </header>
-    {@render children()}
-    <NotificationToast />
+    </aside>
 </div>
