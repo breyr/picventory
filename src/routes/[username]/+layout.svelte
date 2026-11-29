@@ -3,7 +3,7 @@
     import { page } from "$app/state";
     import NotificationToast from "$lib/components/NotificationToast.svelte";
     import { notificationStore } from "$lib/customStores";
-    import { auth, user, userData } from "$lib/firebase";
+    import { auth, user, userData, userItems } from "$lib/firebase";
     import { ArrowUp, Images, LogOut, Menu, Plus, Settings, Tag, X } from "@lucide/svelte";
     import { signOut } from "firebase/auth";
     import type { Snippet } from "svelte";
@@ -16,6 +16,12 @@
     let scrollY = $state(0);
 
     const activeUsername = $derived($userData?.username ?? page.params.username ?? "");
+
+    // Keep the userItems listener active across [username] routes so navigating
+    // between the item list and edit/add pages doesn't re-fetch the collection.
+    $effect(() => {
+        return userItems.subscribe(() => {});
+    });
 
     $effect(() => {
         if ($userData?.username && page.params.username && $userData.username !== page.params.username) {

@@ -26,10 +26,8 @@ service cloud.firestore {
 
     function isValidItemDoc(data) {
       return data.name is string
-        && data.name.size() >= 3
-        && data.name.size() <= 50
+        && data.name.size() > 0
         && data.description is string
-        && (data.description.size() == 0 || (data.description.size() >= 3 && data.description.size() <= 50))
         && data.photoURL is string
         && data.tags is list;
     }
