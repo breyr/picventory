@@ -7,7 +7,7 @@
 	import { notificationStore, selectedNewItemTagsStore } from "$lib/customStores";
 	import type { UserItem } from "$lib/customtypes";
 	import { formatTimestamp } from "$lib/formatDate";
-	import { db, storage, user, userData } from "$lib/firebase";
+	import { db, storage, user, userData, userItems } from "$lib/firebase";
 	import { compressImage, INVALID_IMAGE_ERROR, isAllowedImageFile } from "$lib/imageCompression";
 	import { ArrowLeft, Camera, Image as ImageIcon, Save, X } from "@lucide/svelte";
 	import { isValidItemDescription, isValidItemName, ITEM_DESC_ERROR, ITEM_NAME_ERROR } from "$lib/validation";
@@ -53,10 +53,37 @@
         loadItem(page.params.itemId, $user.uid);
     }
 
+    function applyLoadedItem(data: UserItem) {
+        existingPhotoURL = data.photoURL;
+        itemName = data.name;
+        itemDesc = data.description;
+        itemTags = data.tags;
+        initialName = data.name;
+        initialDesc = data.description;
+        initialTags = [...data.tags];
+        createdAt = data.createdAt;
+        updatedAt = data.updatedAt;
+        selectedNewItemTagsStore.set(itemTags);
+    }
+
     async function loadItem(itemId: string, uid: string) {
         loadedItemId = itemId;
-        loading = true;
         loadError = "";
+
+        const cachedItem = $userItems?.find((item) => item.id === itemId);
+        if (cachedItem) {
+            await Promise.resolve();
+            if (cachedItem.data.uid !== uid) {
+                loadError = "You do not own that item.";
+                loading = false;
+                return;
+            }
+            applyLoadedItem(cachedItem.data);
+            loading = false;
+            return;
+        }
+
+        loading = true;
         try {
             const docRef = doc(db, `items/${itemId}`);
             const docSnapshot = await getDoc(docRef);
@@ -69,16 +96,7 @@
                 loadError = "You do not own that item.";
                 return;
             }
-            existingPhotoURL = data.photoURL;
-            itemName = data.name;
-            itemDesc = data.description;
-            itemTags = data.tags;
-            initialName = data.name;
-            initialDesc = data.description;
-            initialTags = [...data.tags];
-            createdAt = data.createdAt;
-            updatedAt = data.updatedAt;
-            selectedNewItemTagsStore.set(itemTags);
+            applyLoadedItem(data);
         } catch {
             loadError = "Could not load this item. Please try again.";
         } finally {

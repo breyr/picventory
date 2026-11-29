@@ -4,16 +4,18 @@
     import ClickableItem from '$lib/components/ClickableItem.svelte';
     import ClickableTag from '$lib/components/ClickableTag.svelte';
     import Modal from '$lib/components/Modal.svelte';
-    import { selectedFilterTagsStore } from '$lib/customStores';
+    import { itemSearchTermStore, selectedFilterTagsStore } from '$lib/customStores';
     import type { UserItem } from '$lib/customtypes';
     import { userData, userItems } from '$lib/firebase';
     import { sortItems } from '$lib/sortItems';
     import { ArrowRight, Filter, Plus, X } from '@lucide/svelte';
     import { computeVisibleWindow, getColumnCount } from '$lib/virtualization';
-    import { onMount, tick } from 'svelte';
+    import { onDestroy, onMount, tick } from 'svelte';
+
+    const ROW_HEIGHT = 368;
+    const LAST_ITEM_STORAGE_KEY = 'picventory-last-item-id';
 
     let showModal = false;
-    let searchTerm = "";
     let storedTags: string[] | undefined;
     let selectedTags: string[] = [];
     let storedItems: { id: string; data: UserItem }[] | null;
@@ -26,24 +28,26 @@
     let viewportHeight = 800;
     let viewportWidth = 390;
     let containerTop = 160;
-    let measuredRowHeight = 350;
     let restoredLastItem = false;
     let previousQueryKey = '';
+    let scrollRafId: number | null = null;
 
-    const LAST_ITEM_STORAGE_KEY = 'picventory-last-item-id';
-
-    function updateMeasurements() {
+    function updateLayoutMeasurements() {
         scrollY = globalThis.window?.scrollY ?? 0;
         viewportHeight = globalThis.window?.innerHeight ?? 800;
         viewportWidth = globalThis.window?.innerWidth ?? 390;
         if (gridContainer) {
             const rect = gridContainer.getBoundingClientRect();
             containerTop = rect.top + scrollY;
-            const firstCard = gridContainer.querySelector('[data-item-card]');
-            if (firstCard instanceof HTMLElement && firstCard.offsetHeight > 0) {
-                measuredRowHeight = firstCard.offsetHeight;
-            }
         }
+    }
+
+    function handleScroll() {
+        if (scrollRafId !== null || !globalThis.window) return;
+        scrollRafId = globalThis.window.requestAnimationFrame(() => {
+            scrollRafId = null;
+            scrollY = globalThis.window?.scrollY ?? 0;
+        });
     }
 
     async function restoreLastItemScroll(items: { id: string; data: UserItem }[]) {
@@ -65,24 +69,32 @@
         if (index < 0) return;
 
         await tick();
-        updateMeasurements();
+        updateLayoutMeasurements();
         const columns = getColumnCount(viewportWidth);
         const row = Math.floor(index / columns);
         const stickyOffset = stickyBar ? Math.ceil(stickyBar.getBoundingClientRect().height) + 56 + 12 : 128;
-        const targetScrollY = Math.max(0, containerTop + row * (measuredRowHeight + 16) - stickyOffset);
+        const targetScrollY = Math.max(0, containerTop + row * (ROW_HEIGHT + 16) - stickyOffset);
         scrollY = targetScrollY;
         await tick();
         globalThis.window.scrollTo({ top: targetScrollY, behavior: 'instant' });
     }
 
     onMount(() => {
-        updateMeasurements();
+        updateLayoutMeasurements();
+    });
+
+    onDestroy(() => {
+        if (scrollRafId !== null && globalThis.window) {
+            globalThis.window.cancelAnimationFrame(scrollRafId);
+            scrollRafId = null;
+        }
     });
 
     $: activeUsername = $userData?.username ?? page.params.username ?? '';
     $: storedItems = $userItems;
     $: loading = storedItems === null;
     $: storedTags = $userData?.tags;
+    $: searchTerm = $itemSearchTermStore;
     $: selectedTags = $selectedFilterTagsStore;
     $: itemSortOrder = $userData?.settings?.itemSortOrder ?? 'newest';
     $: {
@@ -100,7 +112,7 @@
         if (previousQueryKey && previousQueryKey !== queryKey && globalThis.window) {
             scrollY = 0;
             globalThis.window.scrollTo({ top: 0, behavior: 'instant' });
-            tick().then(updateMeasurements);
+            tick().then(updateLayoutMeasurements);
         }
         previousQueryKey = queryKey;
     }
@@ -111,7 +123,7 @@
         viewportHeight,
         viewportWidth,
         containerTop,
-        rowHeight: measuredRowHeight,
+        rowHeight: ROW_HEIGHT,
         rowGap: 16,
         overscanRows: 2,
     });
@@ -119,13 +131,9 @@
     $: if (filteredItems.length > 0 && gridContainer) {
         restoreLastItemScroll(filteredItems);
     }
-
-    function removeFilterTag(tagToRemove: string) {
-        selectedFilterTagsStore.set(selectedTags.filter(t => t !== tagToRemove));
-    }
 </script>
 
-<svelte:window on:scroll={updateMeasurements} on:resize={updateMeasurements} />
+<svelte:window on:scroll={handleScroll} on:resize={updateLayoutMeasurements} />
 
 <AuthCheck>
     <main class="flex-1 px-4 pb-6 sm:w-4/5 max-w-5xl w-full sm:mx-auto flex flex-col gap-3">
@@ -133,13 +141,13 @@
             <div class="flex items-center gap-2">
                 <label class="input flex-1 min-w-0 min-h-11 flex items-center gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-4 h-4 opacity-70 shrink-0" aria-hidden="true"><path fill-rule="evenodd" d="M9.965 11.026a5 5 0 1 1 1.06-1.06l2.755 2.754a.75.75 0 1 1-1.06 1.06l-2.755-2.754ZM10.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z" clip-rule="evenodd" /></svg>
-                    <input type="text" class="grow min-w-0 text-base" placeholder="Search..." aria-label="Search items" bind:value={searchTerm}/>
+                    <input type="text" class="grow min-w-0 text-base" placeholder="Search..." aria-label="Search items" bind:value={$itemSearchTermStore}/>
                     {#if searchTerm}
                         <button
                             type="button"
                             class="btn btn-ghost btn-xs min-h-8 min-w-8 px-1.5"
                             aria-label="Clear search"
-                            on:click={() => (searchTerm = "")}
+                            on:click={() => ($itemSearchTermStore = "")}
                         >
                             <X class="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -158,27 +166,6 @@
                 </button>
             </div>
         </div>
-
-        {#if selectedTags.length > 0}
-            <div class="flex flex-wrap items-center justify-between gap-2 bg-base-200 border border-base-300 rounded-box px-3 py-2">
-                <div class="flex flex-wrap items-center gap-1.5">
-                    {#each selectedTags as tag}
-                        <button
-                            type="button"
-                            class="btn btn-primary btn-sm min-h-11 gap-1.5"
-                            aria-label={`Remove ${tag} filter`}
-                            on:click={() => removeFilterTag(tag)}
-                        >
-                            <span># {tag}</span>
-                            <X class="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                    {/each}
-                </div>
-                <button type="button" class="btn btn-ghost btn-sm min-h-11 text-error font-semibold" on:click={() => selectedFilterTagsStore.set([])}>
-                    Clear filter
-                </button>
-            </div>
-        {/if}
 
         {#if loading}
             <div class="flex flex-row justify-center py-8" role="status" aria-label="Loading items">
@@ -205,9 +192,9 @@
                 bind:this={gridContainer}
                 style="padding-top: {virtualWindow.paddingTop}px; padding-bottom: {virtualWindow.paddingBottom}px;"
             >
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 auto-rows-[368px] gap-4">
                     {#each visibleItems as item (item.id)}
-                        <div data-item-card>
+                        <div data-item-card class="h-full">
                             <ClickableItem {item} />
                         </div>
                     {/each}

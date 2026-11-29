@@ -17,19 +17,20 @@ describe('validation helpers', () => {
 		expect(isValidSlugName('ab..c')).toBe(false);
 	});
 
-	it('rejects whitespace-only item names and allows valid 3-50 char names', () => {
+	it('rejects whitespace-only item names and allows any non-empty name', () => {
+		expect(isValidItemName('')).toBe(false);
 		expect(isValidItemName('   ')).toBe(false);
-		expect(isValidItemName(' abc')).toBe(false);
-		expect(isValidItemName('abc ')).toBe(false);
-		expect(isValidItemName('Bath Candle')).toBe(true);
-		expect(isValidItemName('a'.repeat(50))).toBe(true);
-		expect(isValidItemName('a'.repeat(51))).toBe(false);
+		expect(isValidItemName('A')).toBe(true);
+		expect(isValidItemName(' abc ')).toBe(true);
+		expect(isValidItemName("Mom's #1 Vase (2024) - Blue!")).toBe(true);
+		expect(isValidItemName('a'.repeat(100))).toBe(true);
 	});
 
-	it('allows empty optional description and validates non-empty descriptions', () => {
+	it('allows any description including empty, short, long, and special characters', () => {
 		expect(isValidItemDescription('')).toBe(true);
-		expect(isValidItemDescription('   ')).toBe(false);
-		expect(isValidItemDescription('ab')).toBe(false);
-		expect(isValidItemDescription('Mint scent')).toBe(true);
+		expect(isValidItemDescription('   ')).toBe(true);
+		expect(isValidItemDescription('ab')).toBe(true);
+		expect(isValidItemDescription("Mint scent — 100% soy (on top shelf)!")).toBe(true);
+		expect(isValidItemDescription('a'.repeat(200))).toBe(true);
 	});
 });
